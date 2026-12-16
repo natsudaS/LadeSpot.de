@@ -1,8 +1,12 @@
-//Doughnut-Diagramm (Chart.js): Normal- vs. Schnellladen in der gewählten Stadt.
-//Die Zahlen kommen aus der kompletten Säulenliste der Stadt (dieselbe, die auch die Karte lädt).
-//Interaktion: Klick auf "Schnellladen" (im Diagramm oder in der Legende) schaltet den Filter
-//"Nur Schnelllader" um; ist der Filter aktiv, wird das Schnellladen-Stück hervorgehoben.
-//Chart.js wird in index.html per CDN geladen und stellt das globale Objekt "Chart" bereit.
+/*Doughnut-Diagramm (Chart.js): Normal- vs. Schnellladen in der gewählten Stadt.
+
+Die Zahlen kommen aus der kompletten Säulenliste der Stadt (dieselbe, die auch die Karte lädt).
+
+Interaktion: Klick auf "Schnellladen" (im Diagramm oder in der Legende) schaltet den Filter
+
+"Nur Schnelllader" um; ist der Filter aktiv, wird das Schnellladen-Stück hervorgehoben.
+
+Chart.js wird in index.html per CDN geladen und stellt das globale Objekt "Chart" bereit.*/
 
 const toggleBtn = document.getElementById('chartToggle');
 const toggleText = document.getElementById('chartToggleText');

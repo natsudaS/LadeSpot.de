@@ -1,9 +1,8 @@
-//Ladesäulen als Kacheln (Bootstrap-Cards) mit Paginierung. Zwei Datenquellen:
-// 1. Serverseitig (Standard): Die InfraNode-API liefert mit ?limit=…&offset=… nur die Säulen
-//    der aktuellen Seite und in meta.pagination.total die Gesamtanzahl der Säulen der Stadt.
-// 2. Clientseitig (Filter "Nur Schnelllader" bzw. "In meiner Nähe"): Die API kann weder filtern
-//    noch nach Entfernung sortieren. Dann wird die komplette Säulenliste der Stadt (die auch die
-//    Karte nutzt) im Browser gefiltert/sortiert und hier in Seiten aufgeteilt.
+/* Ladesäulen als Kacheln (Bootstrap-Cards) mit Paginierung. Zwei Datenquellen:
+
+1. Serverseitig (Standard): Die InfraNode-API liefert mit ?limit=…&offset=… nur die Säulen der aktuellen Seite und in meta.pagination.total die Gesamtanzahl der Säulen der Stadt.
+
+2. Clientseitig (Filter "Nur Schnelllader" bzw. "In meiner Nähe"): Die API kann weder filtern noch nach Entfernung sortieren. Dann wird die komplette Säulenliste der Stadt (die auch die Karte nutzt) im Browser gefiltert/sortiert und hier in Seiten aufgeteilt.*/
 
 const API_BASE = 'https://infranode.dev/api/v1/cities';
 const PAGE_SIZE = 12; //Kacheln pro Seite
