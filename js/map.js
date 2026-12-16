@@ -8,7 +8,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
 
   //Map-Initialisierung
     const map = new LeafletMap('map').setView([51.1657, 10.4515], 6); //Deutschland
-    //const map = new LeafletMap('map').setView([53.6288, 11.4148], 8); //Schwerin
+    //const map = new LeafletMap('map').setView([53.6288, 11.4148], 8); //Schwerin (Testing)
     new TileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> | Ladesäulen: <a href="https://www.bundesnetzagentur.de/">Bundesnetzagentur</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>' }).addTo(map);
       
     const cityLayer = new LayerGroup().addTo(map);
@@ -20,7 +20,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
   //Arbeitsspeicher
     let citiesData = [];
 
-    const cityStationLoads = new Map(); //Stadt-Slug -> Promise des Ladevorgangs (jede Stadt nur einmal laden)
+    const cityStationLoads = new Map();
 
     function loadFavoritesFromSession() {
       const saved = sessionStorage.getItem('favoritesMap');
@@ -35,13 +35,11 @@ import {initStationChart, updateStationChart} from './stationChart.js';
     const favoritesMap = loadFavoritesFromSession();
     const stationMarkersMap = new Map();
 
-  //Favoriten an einer Stelle ändern, damit Marker, Herzen auf den Kacheln und Sidebar zusammenpassen
     function favoritesChanged() {
       saveFavoritesToSession();
       renderFavoritesList();
       refreshFavoriteHearts();
 
-      //bei "Nur Favoriten" verschwinden entfernte Favoriten aus Karte und Kacheln (neue kommen hinzu)
       if (filters.favoritesOnly) {
         applyMarkerFilter();
         refreshCards();
@@ -54,24 +52,17 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       favoritesChanged();
     }
 
-    //citySlug wird mitgespeichert, damit der Filter "Nur Favoriten in …" weiß, zu welcher Stadt die Säule gehört
     function toggleFavorite(station, citySlug) {
       const stationId = station.station_id;
       if (favoritesMap.has(stationId)) {
         removeFavorite(stationId);
         return;
       }
-      const { distanceKm, ...stationData } = station; //Entfernung gehört nicht in den gespeicherten Favoriten
+      const { distanceKm, ...stationData } = station; //Entfernung wird nicht gespeichert
       favoritesMap.set(stationId, { ...stationData, citySlug });
       stationMarkersMap.get(stationId)?.setIcon(favoriteIcon);
       favoritesChanged();
     }
-
-    //ältere Favoriten ohne citySlug über den Ortsnamen zuordnen
-    function favoriteInCity(favorite, city) {
-      return favorite.citySlug ? favorite.citySlug === city.slug : favorite.place === city.name_de;
-    }
-    const stationDataById = new Map(); //Säulen-ID -> Säulendaten (für den Schnelllader-Filter der Marker)
 
   //Filter für Karte und Kacheln
     const filters = {
@@ -168,7 +159,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       }
     }
 
-  //Stadt-Auswahl über den Kacheln: alphabetisch sortiert, Start mit der größten Stadt (erste in der API-Liste)
+  //Stadt-Auswahl-Dropdown über der Karte
     const citySelect = document.getElementById("citySelect");
 
     function fillCitySelect(cities) {
@@ -331,11 +322,9 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       );
     }
 
-    //Stadt einer Säule bestimmen (für Favoriten-Kacheln ohne gewählte Stadt);
-    //ältere Favoriten ohne citySlug über den Ortsnamen
+    //Stadt einer Säule bestimmen (für Favoriten-Kacheln ohne gewählte Stadt)
     function cityForStation(station) {
       return citiesData.find((c) => c.slug === station.citySlug)
-          ?? citiesData.find((c) => c.name_de === station.place)
           ?? null;
     }
 
@@ -723,7 +712,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
         citiesData.forEach(city => { 
           if (city?.geo?.lat && city?.geo?.lon) { 
             if (bounds.contains([city.geo.lat, city.geo.lon])) {
-              loadCityStations(city.slug).catch(() => {}); //Fehler ist schon protokolliert
+              loadCityStations(city.slug).catch(() => {}); 
             }
           } 
         }); 
