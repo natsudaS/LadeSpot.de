@@ -10,15 +10,15 @@ const Auth = {
     isLoggedIn() {
         return sessionStorage.getItem('isLoggedIn') === 'true';
     },
-    login() { //zum Testen
+    login() {
         sessionStorage.setItem('isLoggedIn', 'true');
        // alert('Du wurdest angemeldet.')
     },
-    logout() { //zum Testen
+    logout() {
         sessionStorage.setItem('isLoggedIn', 'false');
         sessionStorage.removeItem('citiesData');
         sessionStorage.removeItem('favoritesMap');
-        alert('Du wurdest abgemeldet.')
+        //alert('Du wurdest abgemeldet.')
         location.reload();
     }
 };
@@ -28,12 +28,13 @@ function logout(e) {
     Auth.logout();
 }
 
-//Navigation: eingeloggt -> "Abmelden" zeigen, ausgeloggt -> "Login" zeigen (auf allen Seiten)
+//Navigation anpassen, bei jedem reload
 document.addEventListener("DOMContentLoaded", () => {
     const loggedIn = Auth.isLoggedIn();
     document.getElementById("logout-button")?.classList.toggle("d-none", !loggedIn);
     document.getElementById("login-button")?.classList.toggle("d-none", loggedIn);
 });
 
+//Helper-Calls fürs Testen
 //Auth.login();
 //Auth.logout(); 
