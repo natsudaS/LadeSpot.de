@@ -34,6 +34,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
 
     const favoritesMap = loadFavoritesFromSession();
     const stationMarkersMap = new Map();
+    const stationDataById = new Map();
 
     function favoritesChanged() {
       saveFavoritesToSession();
