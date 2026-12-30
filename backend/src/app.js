@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const config = require('./config');
 const stationsRouter = require('./routes/stations');
+const authRouter = require('./routes/auth');
 
 const app = express();
 
@@ -12,6 +13,7 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
+app.use('/api/auth', authRouter);
 app.use('/api/stations', stationsRouter);
 
 // Unbekannte Routen → 404 als JSON
