@@ -37,22 +37,26 @@
 
         <!-- Hauptinhalt -->
         <main id="login" class="container my-4 flex-grow-1 content active">
-            <h1 class="display-5 fw-bold mb-4">Anmelden</h1>
-            <form>
-                <div class="mb-3">
-                    <label for="email" class="form-label">E-Mail-Adresse:</label>
-                    <input type="email" class="form-control" id="email" placeholder="E-Mail eingeben" required>
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <h1 class="h2 mb-4">Anmelden</h1>
+                    <form>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">E-Mail-Adresse:</label>
+                            <input type="email" class="form-control" id="email" placeholder="E-Mail eingeben" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Passwort:</label>
+                            <input type="password" class="form-control" id="password" placeholder="Passwort eingeben" required>
+                        </div>
+                        <div class="mb-3">
+                            <span id="login-error-box" class="text-danger d-none">Bitte prüfen Sie Ihre E-Mail und Ihr Passwort</span>
+                        </div>
+                        <button type="submit" class="btn btn-primary" onclick="login(event)">Einloggen</button>
+                        <a href="register.html" class="btn btn-outline-secondary">Registrieren</a>
+                    </form>
                 </div>
-                <div class="mb-3">
-                    <label for="password" class="form-label">Passwort:</label>
-                    <input type="password" class="form-control" id="password" placeholder="Passwort eingeben" required>
-                </div>
-                <div class="mb-3">
-                    <span id="login-error-box" class="text-danger d-none">Bitte prüfen Sie Ihre E-Mail und Ihr Passwort</span>
-                </div>
-                <button type="submit" class="btn btn-primary" onclick="login(event)">Einloggen</button>
-                <a href="register.html" class="btn btn-secondary">Registrieren</a>
-            </form>
+            </div>
         </main>
 
         <!-- Footer -->
