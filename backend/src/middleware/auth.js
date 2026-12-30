@@ -8,7 +8,9 @@ function readUser(req) {
   if (!token) return null;
   try {
     const payload = jwt.verify(token, config.jwtSecret);
-    return { id: payload.id, email: payload.email };
+    const id = payload.sub ?? payload.id;
+    if (id === undefined || id === null) return null;
+    return { id, email: payload.email };
   } catch (err) {
     return null;
   }

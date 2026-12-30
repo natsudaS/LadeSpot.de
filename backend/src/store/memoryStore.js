@@ -5,6 +5,11 @@
 let stations = [];
 let nextId = 1;
 
+let favorites = [];
+
+let messages = [];
+let nextMessageId = 1;
+
 function now() {
   return new Date().toISOString();
 }
@@ -56,13 +61,86 @@ function replaceStation(id, data) {
 function deleteStation(id) {
   const index = stations.findIndex((s) => s.id === Number(id));
   if (index === -1) return false;
+  const station = stations[index];
   stations.splice(index, 1);
+  // Favoriten der gelöschten Community-Säule mit entfernen.
+  favorites = favorites.filter(
+    (f) => !(f.source === 'community' && f.station_id === station.station_id)
+  );
   return true;
 }
 
 function resetStations() {
   stations = [];
   nextId = 1;
+}
+
+function copyFavorite(favorite) {
+  return favorite ? { ...favorite } : null;
+}
+
+function listFavorites(userId) {
+  return favorites.filter((f) => f.user_id === Number(userId)).map(copyFavorite);
+}
+
+function findFavorite(userId, source, stationId) {
+  const favorite = favorites.find(
+    (f) => f.user_id === Number(userId) && f.source === source && f.station_id === stationId
+  );
+  return copyFavorite(favorite);
+}
+
+function addFavorite(userId, data) {
+  const favorite = {
+    user_id: Number(userId),
+    source: data.source,
+    station_id: data.station_id,
+    city_slug: data.city_slug ?? null,
+    created_at: now(),
+  };
+  favorites.push(favorite);
+  return copyFavorite(favorite);
+}
+
+function removeFavorite(userId, source, stationId) {
+  const index = favorites.findIndex(
+    (f) => f.user_id === Number(userId) && f.source === source && f.station_id === stationId
+  );
+  if (index === -1) return false;
+  favorites.splice(index, 1);
+  return true;
+}
+
+function clearFavorites(userId) {
+  const before = favorites.length;
+  favorites = favorites.filter((f) => f.user_id !== Number(userId));
+  return before - favorites.length;
+}
+
+function resetFavorites() {
+  favorites = [];
+}
+
+function createMessage(data) {
+  const id = nextMessageId++;
+  const message = {
+    id,
+    name: data.name,
+    email: data.email,
+    message: data.message,
+    created_at: now(),
+  };
+  messages.push(message);
+  return { id: message.id, created_at: message.created_at };
+}
+
+function listMessages() {
+  return messages.map((m) => ({ ...m }));
+}
+
+function resetMessages() {
+  messages = [];
+  nextMessageId = 1;
 }
 
 module.exports = {
@@ -72,4 +150,13 @@ module.exports = {
   replaceStation,
   deleteStation,
   resetStations,
+  listFavorites,
+  findFavorite,
+  addFavorite,
+  removeFavorite,
+  clearFavorites,
+  resetFavorites,
+  createMessage,
+  listMessages,
+  resetMessages,
 };
