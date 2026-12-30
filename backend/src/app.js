@@ -19,12 +19,13 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Route nicht gefunden.' });
 });
 
-// Kaputtes JSON im Body → 400 statt 500
+// Zentraler Error-Handler: loggt den Fehler, antwortet mit 500 und ohne Stacktrace
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Ungültiges JSON im Request-Body.' });
   }
-  return next(err);
+  console.error(err);
+  return res.status(500).json({ error: 'Interner Serverfehler.' });
 });
 
 module.exports = app;
