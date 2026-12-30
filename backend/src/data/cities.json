@@ -1,0 +1,506 @@
+[
+  {
+    "slug": "berlin",
+    "name": "Berlin",
+    "lat": 52.52,
+    "lon": 13.405
+  },
+  {
+    "slug": "hamburg",
+    "name": "Hamburg",
+    "lat": 53.5511,
+    "lon": 9.9937
+  },
+  {
+    "slug": "muenchen",
+    "name": "München",
+    "lat": 48.1374,
+    "lon": 11.5755
+  },
+  {
+    "slug": "koeln",
+    "name": "Köln",
+    "lat": 50.9375,
+    "lon": 6.9603
+  },
+  {
+    "slug": "frankfurt-am-main",
+    "name": "Frankfurt am Main",
+    "lat": 50.1109,
+    "lon": 8.6821
+  },
+  {
+    "slug": "stuttgart",
+    "name": "Stuttgart",
+    "lat": 48.7758,
+    "lon": 9.1829
+  },
+  {
+    "slug": "duesseldorf",
+    "name": "Düsseldorf",
+    "lat": 51.2277,
+    "lon": 6.7735
+  },
+  {
+    "slug": "leipzig",
+    "name": "Leipzig",
+    "lat": 51.3397,
+    "lon": 12.3731
+  },
+  {
+    "slug": "dortmund",
+    "name": "Dortmund",
+    "lat": 51.5136,
+    "lon": 7.4653
+  },
+  {
+    "slug": "essen",
+    "name": "Essen",
+    "lat": 51.4556,
+    "lon": 7.0116
+  },
+  {
+    "slug": "bremen",
+    "name": "Bremen",
+    "lat": 53.0793,
+    "lon": 8.8017
+  },
+  {
+    "slug": "dresden",
+    "name": "Dresden",
+    "lat": 51.0504,
+    "lon": 13.7373
+  },
+  {
+    "slug": "hannover",
+    "name": "Hannover",
+    "lat": 52.3759,
+    "lon": 9.732
+  },
+  {
+    "slug": "nuernberg",
+    "name": "Nürnberg",
+    "lat": 49.4521,
+    "lon": 11.0767
+  },
+  {
+    "slug": "duisburg",
+    "name": "Duisburg",
+    "lat": 51.4344,
+    "lon": 6.7623
+  },
+  {
+    "slug": "bochum",
+    "name": "Bochum",
+    "lat": 51.4818,
+    "lon": 7.2162
+  },
+  {
+    "slug": "wuppertal",
+    "name": "Wuppertal",
+    "lat": 51.2562,
+    "lon": 7.1508
+  },
+  {
+    "slug": "bielefeld",
+    "name": "Bielefeld",
+    "lat": 52.0302,
+    "lon": 8.5325
+  },
+  {
+    "slug": "bonn",
+    "name": "Bonn",
+    "lat": 50.7374,
+    "lon": 7.0982
+  },
+  {
+    "slug": "muenster",
+    "name": "Münster",
+    "lat": 51.9607,
+    "lon": 7.6261
+  },
+  {
+    "slug": "wiesbaden",
+    "name": "Wiesbaden",
+    "lat": 50.0826,
+    "lon": 8.24
+  },
+  {
+    "slug": "kiel",
+    "name": "Kiel",
+    "lat": 54.3233,
+    "lon": 10.1228
+  },
+  {
+    "slug": "mainz",
+    "name": "Mainz",
+    "lat": 49.9929,
+    "lon": 8.2473
+  },
+  {
+    "slug": "magdeburg",
+    "name": "Magdeburg",
+    "lat": 52.1205,
+    "lon": 11.6276
+  },
+  {
+    "slug": "erfurt",
+    "name": "Erfurt",
+    "lat": 50.9787,
+    "lon": 11.0328
+  },
+  {
+    "slug": "potsdam",
+    "name": "Potsdam",
+    "lat": 52.3906,
+    "lon": 13.0645
+  },
+  {
+    "slug": "saarbruecken",
+    "name": "Saarbrücken",
+    "lat": 49.2402,
+    "lon": 6.9969
+  },
+  {
+    "slug": "schwerin",
+    "name": "Schwerin",
+    "lat": 53.6355,
+    "lon": 11.4012
+  },
+  {
+    "slug": "aachen",
+    "name": "Aachen",
+    "lat": 50.7762,
+    "lon": 6.0838
+  },
+  {
+    "slug": "augsburg",
+    "name": "Augsburg",
+    "lat": 48.3689,
+    "lon": 10.8978
+  },
+  {
+    "slug": "bergisch-gladbach",
+    "name": "Bergisch Gladbach",
+    "lat": 50.9917,
+    "lon": 7.1367
+  },
+  {
+    "slug": "bottrop",
+    "name": "Bottrop",
+    "lat": 51.5232,
+    "lon": 6.9253
+  },
+  {
+    "slug": "braunschweig",
+    "name": "Braunschweig",
+    "lat": 52.2692,
+    "lon": 10.5211
+  },
+  {
+    "slug": "bremerhaven",
+    "name": "Bremerhaven",
+    "lat": 53.55,
+    "lon": 8.5833
+  },
+  {
+    "slug": "chemnitz",
+    "name": "Chemnitz",
+    "lat": 50.8333,
+    "lon": 12.9167
+  },
+  {
+    "slug": "cottbus",
+    "name": "Cottbus",
+    "lat": 51.7608,
+    "lon": 14.3319
+  },
+  {
+    "slug": "darmstadt",
+    "name": "Darmstadt",
+    "lat": 49.8667,
+    "lon": 8.65
+  },
+  {
+    "slug": "erlangen",
+    "name": "Erlangen",
+    "lat": 49.5925,
+    "lon": 11.005
+  },
+  {
+    "slug": "freiburg-im-breisgau",
+    "name": "Freiburg im Breisgau",
+    "lat": 47.995,
+    "lon": 7.85
+  },
+  {
+    "slug": "fuerth",
+    "name": "Fürth",
+    "lat": 49.4783,
+    "lon": 10.9903
+  },
+  {
+    "slug": "gelsenkirchen",
+    "name": "Gelsenkirchen",
+    "lat": 51.5103,
+    "lon": 7.0942
+  },
+  {
+    "slug": "goettingen",
+    "name": "Göttingen",
+    "lat": 51.5339,
+    "lon": 9.9356
+  },
+  {
+    "slug": "guetersloh",
+    "name": "Gütersloh",
+    "lat": 51.9,
+    "lon": 8.3833
+  },
+  {
+    "slug": "hagen",
+    "name": "Hagen",
+    "lat": 51.3594,
+    "lon": 7.475
+  },
+  {
+    "slug": "halle-saale",
+    "name": "Halle (Saale)",
+    "lat": 51.4828,
+    "lon": 11.9697
+  },
+  {
+    "slug": "hamm",
+    "name": "Hamm",
+    "lat": 51.6814,
+    "lon": 7.8192
+  },
+  {
+    "slug": "hanau",
+    "name": "Hanau",
+    "lat": 50.1328,
+    "lon": 8.9169
+  },
+  {
+    "slug": "heidelberg",
+    "name": "Heidelberg",
+    "lat": 49.4122,
+    "lon": 8.71
+  },
+  {
+    "slug": "heilbronn",
+    "name": "Heilbronn",
+    "lat": 49.1404,
+    "lon": 9.218
+  },
+  {
+    "slug": "herne",
+    "name": "Herne",
+    "lat": 51.5426,
+    "lon": 7.219
+  },
+  {
+    "slug": "hildesheim",
+    "name": "Hildesheim",
+    "lat": 52.15,
+    "lon": 9.95
+  },
+  {
+    "slug": "ingolstadt",
+    "name": "Ingolstadt",
+    "lat": 48.7631,
+    "lon": 11.425
+  },
+  {
+    "slug": "jena",
+    "name": "Jena",
+    "lat": 50.9272,
+    "lon": 11.5864
+  },
+  {
+    "slug": "kaiserslautern",
+    "name": "Kaiserslautern",
+    "lat": 49.4447,
+    "lon": 7.7689
+  },
+  {
+    "slug": "karlsruhe",
+    "name": "Karlsruhe",
+    "lat": 49.0167,
+    "lon": 8.4
+  },
+  {
+    "slug": "kassel",
+    "name": "Kassel",
+    "lat": 51.3158,
+    "lon": 9.4979
+  },
+  {
+    "slug": "koblenz",
+    "name": "Koblenz",
+    "lat": 50.3597,
+    "lon": 7.5978
+  },
+  {
+    "slug": "krefeld",
+    "name": "Krefeld",
+    "lat": 51.3333,
+    "lon": 6.5667
+  },
+  {
+    "slug": "leverkusen",
+    "name": "Leverkusen",
+    "lat": 51.0333,
+    "lon": 6.9833
+  },
+  {
+    "slug": "ludwigshafen-am-rhein",
+    "name": "Ludwigshafen am Rhein",
+    "lat": 49.4811,
+    "lon": 8.4353
+  },
+  {
+    "slug": "luebeck",
+    "name": "Lübeck",
+    "lat": 53.8697,
+    "lon": 10.6864
+  },
+  {
+    "slug": "mannheim",
+    "name": "Mannheim",
+    "lat": 49.4878,
+    "lon": 8.4661
+  },
+  {
+    "slug": "moenchengladbach",
+    "name": "Mönchengladbach",
+    "lat": 51.2,
+    "lon": 6.4333
+  },
+  {
+    "slug": "moers",
+    "name": "Moers",
+    "lat": 51.4592,
+    "lon": 6.6197
+  },
+  {
+    "slug": "muelheim-an-der-ruhr",
+    "name": "Mülheim an der Ruhr",
+    "lat": 51.4275,
+    "lon": 6.8825
+  },
+  {
+    "slug": "neuss",
+    "name": "Neuss",
+    "lat": 51.2003,
+    "lon": 6.6939
+  },
+  {
+    "slug": "oberhausen",
+    "name": "Oberhausen",
+    "lat": 51.4699,
+    "lon": 6.8514
+  },
+  {
+    "slug": "offenbach-am-main",
+    "name": "Offenbach am Main",
+    "lat": 50.1,
+    "lon": 8.7667
+  },
+  {
+    "slug": "oldenburg",
+    "name": "Oldenburg",
+    "lat": 53.1439,
+    "lon": 8.2139
+  },
+  {
+    "slug": "osnabrueck",
+    "name": "Osnabrück",
+    "lat": 52.2789,
+    "lon": 8.0431
+  },
+  {
+    "slug": "paderborn",
+    "name": "Paderborn",
+    "lat": 51.7167,
+    "lon": 8.7667
+  },
+  {
+    "slug": "pforzheim",
+    "name": "Pforzheim",
+    "lat": 48.8909,
+    "lon": 8.703
+  },
+  {
+    "slug": "recklinghausen",
+    "name": "Recklinghausen",
+    "lat": 51.6167,
+    "lon": 7.2
+  },
+  {
+    "slug": "regensburg",
+    "name": "Regensburg",
+    "lat": 49.0167,
+    "lon": 12.0833
+  },
+  {
+    "slug": "remscheid",
+    "name": "Remscheid",
+    "lat": 51.1799,
+    "lon": 7.1944
+  },
+  {
+    "slug": "reutlingen",
+    "name": "Reutlingen",
+    "lat": 48.4833,
+    "lon": 9.2167
+  },
+  {
+    "slug": "rostock",
+    "name": "Rostock",
+    "lat": 54.0833,
+    "lon": 12.1333
+  },
+  {
+    "slug": "salzgitter",
+    "name": "Salzgitter",
+    "lat": 52.1503,
+    "lon": 10.3593
+  },
+  {
+    "slug": "siegen",
+    "name": "Siegen",
+    "lat": 50.8756,
+    "lon": 8.0167
+  },
+  {
+    "slug": "solingen",
+    "name": "Solingen",
+    "lat": 51.1719,
+    "lon": 7.0847
+  },
+  {
+    "slug": "trier",
+    "name": "Trier",
+    "lat": 49.7557,
+    "lon": 6.6394
+  },
+  {
+    "slug": "ulm",
+    "name": "Ulm",
+    "lat": 48.3986,
+    "lon": 9.9911
+  },
+  {
+    "slug": "wolfsburg",
+    "name": "Wolfsburg",
+    "lat": 52.4231,
+    "lon": 10.7872
+  },
+  {
+    "slug": "wuerzburg",
+    "name": "Würzburg",
+    "lat": 49.7944,
+    "lon": 9.9294
+  }
+]
