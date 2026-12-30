@@ -7,6 +7,7 @@ const {
   nearestCitySlug,
 } = require('../validation/station');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
+const { sendValidationError } = require('../validation/helpers');
 
 const router = express.Router();
 
@@ -26,10 +27,6 @@ function toPublic(station, viewerId) {
 
 function isVisible(station, viewerId) {
   return !station.is_private || (viewerId != null && station.user_id === viewerId);
-}
-
-function sendValidationError(res, errors) {
-  return res.status(400).json({ error: 'Ungültige Eingabe.', details: errors });
 }
 
 // GET /api/stations – alle sichtbaren Säulen mit Filtern

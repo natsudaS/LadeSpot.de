@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const config = require('../config');
 const store = require('../store/memoryStore');
 const { validateRegister, validateLogin } = require('../validation/auth');
+const { sendValidationError } = require('../validation/helpers');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
@@ -11,10 +12,6 @@ const router = express.Router();
 // user_id und password_hash werden nie ausgeliefert
 function toPublicUser(user) {
   return { id: user.id, email: user.email };
-}
-
-function sendValidationError(res, errors) {
-  return res.status(400).json({ error: 'Ungültige Eingabe.', details: errors });
 }
 
 // POST /api/auth/register – neuen User anlegen

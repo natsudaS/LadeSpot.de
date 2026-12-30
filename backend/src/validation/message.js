@@ -1,4 +1,4 @@
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const { normalizeEmail } = require('./auth');
 
 // POST /messages: {name, email, message}
 function validateMessage(body) {
@@ -16,8 +16,8 @@ function validateMessage(body) {
     value.name = name;
   }
 
-  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-  if (email.length === 0 || email.length > 254 || !EMAIL_RE.test(email)) {
+  const email = normalizeEmail(body.email);
+  if (!email) {
     errors.push('Feld email: Pflicht, gültiges E-Mail-Format, höchstens 254 Zeichen.');
   } else {
     value.email = email;

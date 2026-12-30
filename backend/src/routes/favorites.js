@@ -1,6 +1,7 @@
 const express = require('express');
 const store = require('../store/memoryStore');
 const { validateFavorite, isValidSource } = require('../validation/favorite');
+const { sendValidationError } = require('../validation/helpers');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
@@ -32,9 +33,7 @@ router.get('/', (req, res) => {
 // POST /api/favorites – Favorit hinzufügen
 router.post('/', (req, res) => {
   const { errors, value } = validateFavorite(req.body);
-  if (errors.length > 0) {
-    return res.status(400).json({ error: 'Ungültige Eingabe.', details: errors });
-  }
+  if (errors.length > 0) return sendValidationError(res, errors);
 
   if (value.source === 'community') {
     const id = parseCommunityStationId(value.station_id);
@@ -66,16 +65,10 @@ router.delete('/', (req, res) => {
 router.delete('/:source/:stationId', (req, res) => {
   const { source, stationId } = req.params;
   if (!isValidSource(source)) {
-    return res.status(400).json({
-      error: 'Ungültige Eingabe.',
-      details: ['Feld source: muss "bnetza" oder "community" sein.'],
-    });
+    return sendValidationError(res, ['Feld source: muss "bnetza" oder "community" sein.']);
   }
   if (typeof stationId !== 'string' || stationId.trim().length < 1 || stationId.trim().length > 100) {
-    return res.status(400).json({
-      error: 'Ungültige Eingabe.',
-      details: ['Feld stationId: Text mit 1–100 Zeichen.'],
-    });
+    return sendValidationError(res, ['Feld stationId: Text mit 1–100 Zeichen.']);
   }
 
   const removed = store.removeFavorite(req.user.id, source, stationId.trim());

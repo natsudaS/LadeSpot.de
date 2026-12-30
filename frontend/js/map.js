@@ -210,10 +210,10 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       );
 
       if (candidates.includes(selectedCity)) return selectedCity;
-      return nearestCity(candidates, { lat: center.lat, lon: center.lng });
+      return nearestCityOf(candidates, { lat: center.lat, lon: center.lng });
     }
 
-    function nearestCity(cities, point) {
+    function nearestCityOf(cities, point) {
       let nearest = null;
       let nearestDistance = Infinity;
       cities.forEach((city) => {
@@ -240,7 +240,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       if (!selectedCity) {
         const center = map.getCenter();
         const inView = citiesData.filter((city) => city.geo?.lat && city.geo?.lon && bounds.contains([city.geo.lat, city.geo.lon]));
-        const nearest = nearestCity(inView, { lat: center.lat, lon: center.lng });
+        const nearest = nearestCityOf(inView, { lat: center.lat, lon: center.lng });
         if (nearest) setSelectedCity(nearest);
       }
     }
@@ -433,16 +433,9 @@ import {initStationChart, updateStationChart} from './stationChart.js';
           const position = { lat: pos.coords.latitude, lon: pos.coords.longitude };
 
           //nächstgelegene der 84 Städte bestimmen
-          let nearestCity = null;
-          let nearestDistance = Infinity;
-          citiesData.forEach((city) => {
-            if (!city.geo?.lat || !city.geo?.lon) return;
-            const d = distanceKm(position, city.geo);
-            if (d < nearestDistance) {
-              nearestDistance = d;
-              nearestCity = city;
-            }
-          });
+          const citiesWithGeo = citiesData.filter((city) => city.geo?.lat && city.geo?.lon);
+          const nearestCity = nearestCityOf(citiesWithGeo, position);
+          const nearestDistance = nearestCity ? distanceKm(position, nearestCity.geo) : Infinity;
 
           if (!nearestCity) {
             setNearbyButton("idle");

@@ -143,6 +143,8 @@ function listMessages() {
 function resetMessages() {
   messages = [];
   nextMessageId = 1;
+}
+
 function findUserByEmail(email) {
   const user = users.find((u) => u.email === email);
   return user ? { ...user } : null;
