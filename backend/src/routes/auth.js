@@ -11,7 +11,7 @@ const router = express.Router();
 
 // user_id und password_hash werden nie ausgeliefert
 function toPublicUser(user) {
-  return { id: user.id, email: user.email };
+  return { id: user.id, email: user.email, home_city: user.home_city ?? null };
 }
 
 // POST /api/auth/register – neuen User anlegen
@@ -24,7 +24,11 @@ router.post('/register', async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(value.password, config.bcryptRounds);
-  const user = store.createUser({ email: value.email, password_hash: passwordHash });
+  const user = store.createUser({
+    email: value.email,
+    password_hash: passwordHash,
+    home_city: value.home_city,
+  });
   res.status(201).json({ user: toPublicUser(user) });
 });
 
