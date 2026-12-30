@@ -14,6 +14,11 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/stations', stationsRouter);
 
+// Unbekannte Routen → 404 als JSON
+app.use((req, res) => {
+  res.status(404).json({ error: 'Route nicht gefunden.' });
+});
+
 // Kaputtes JSON im Body → 400 statt 500
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') {
