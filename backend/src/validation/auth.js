@@ -1,3 +1,5 @@
+const { isValidCitySlug } = require('./station');
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // E-Mail: Pflicht, gültiges Format, max. 254 Zeichen, getrimmt und kleingeschrieben
@@ -27,6 +29,15 @@ function validateRegister(body) {
     errors.push('Feld password: Pflicht, 8–72 Zeichen.');
   } else {
     value.password = body.password;
+  }
+
+  // home_city: optional, gültiger Stadt-Slug oder null (leer = keine Heimatstadt)
+  if (body.home_city === undefined || body.home_city === null || body.home_city === '') {
+    value.home_city = null;
+  } else if (!isValidCitySlug(body.home_city)) {
+    errors.push('Feld home_city: optional, gültiger Stadt-Slug oder null.');
+  } else {
+    value.home_city = body.home_city;
   }
 
   if (errors.length > 0) return { errors, value: null };

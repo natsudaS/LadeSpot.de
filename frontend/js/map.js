@@ -7,6 +7,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
   
 
   //Map-Initialisierung
+    //Start in der Deutschland-Übersicht; zuletzt genutzte Ansicht oder Heimatstadt nach Login (siehe applyStartView)
     const map = new LeafletMap('map').setView([51.1657, 10.4515], 6); //Deutschland
     //const map = new LeafletMap('map').setView([53.6288, 11.4148], 8); //Schwerin (Testing)
     new TileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> | Ladesäulen: <a href="https://www.bundesnetzagentur.de/">Bundesnetzagentur</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>' }).addTo(map);
@@ -151,6 +152,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
         });
 
         fillCitySelect(cities);
+        applyStartView(cities);
       } catch (error) {
         console.error('Fehler beim Laden der Städte-Marker:', error);
       }
@@ -180,6 +182,48 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       syncCitySelect();
       refreshCards(); //Start in der Übersicht: noch keine Stadt -> Hinweis statt Kacheln
     }
+
+    //Startansicht der Karte:
+    //- direkt nach dem Login (Weiterleitung): Heimatstadt des Users, sonst zuletzt genutzte Ansicht
+    //- sonst (Navigation/Reload): zuletzt genutzte Ansicht, sonst Deutschland-Übersicht
+    const MAP_VIEW_KEY = 'mapView';
+
+    function applyStartView(cities) {
+      const afterLogin = sessionStorage.getItem('zoomToHomeCity') === '1';
+      sessionStorage.removeItem('zoomToHomeCity');
+
+      if (afterLogin) {
+        const homeCitySlug = Auth.isLoggedIn() ? Auth.getUser()?.home_city : null;
+        const homeCity = homeCitySlug
+          ? cities.find((city) => city.slug === homeCitySlug && city.geo?.lat && city.geo?.lon)
+          : null;
+        if (homeCity) {
+          zoomToCity(homeCity, 10);
+          return;
+        }
+      }
+
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(MAP_VIEW_KEY));
+        if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng) && Number.isFinite(saved.zoom)) {
+          map.setView([saved.lat, saved.lng], saved.zoom);
+        }
+      } catch (err) {
+        console.error('Fehler beim Lesen der Kartenansicht:', err);
+      }
+    }
+
+    //bei jedem Ende einer Kartenbewegung die aktuelle Ansicht merken
+    function saveMapView() {
+      const center = map.getCenter();
+      sessionStorage.setItem(MAP_VIEW_KEY, JSON.stringify({
+        lat: center.lat,
+        lng: center.lng,
+        zoom: map.getZoom()
+      }));
+    }
+
+    map.on('moveend', saveMapView);
 
     //Dropdown zeigt die gewählte Stadt, ohne Stadt (Übersicht) den Platzhalter
     function syncCitySelect() {
@@ -258,6 +302,14 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       if (city.geo?.lat && city.geo?.lon) {
         map.setView([city.geo.lat, city.geo.lon], 10);
       }
+      refreshCards();
+    }
+
+    //wie "Stadt wählen", aber ohne "In meiner Nähe" zu beenden (für die Startansicht)
+    function zoomToCity(city, zoom) {
+      selectedCity = city;
+      citySelect.value = city.slug;
+      map.setView([city.geo.lat, city.geo.lon], zoom);
       refreshCards();
     }
 
