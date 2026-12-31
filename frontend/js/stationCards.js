@@ -26,6 +26,11 @@ let favorites = {                //wird von map.js gesetzt (Herz-Button auf den 
   isFavorite: () => false,
   toggle: () => {}
 };
+let stationActions = {           //wird von map.js gesetzt (Bearbeiten/Löschen eigener Community-Säulen)
+  canManage: () => false,
+  edit: () => {},
+  remove: () => {}
+};
 
 //Herz-Symbole (Bootstrap Icons "heart" und "heart-fill")
 const HEART_OUTLINE = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="m8 2.748-.717-.737C5.6.281 2.514.878 1.4 3.053c-.523 1.023-.641 2.5.314 4.385.92 1.815 2.834 3.989 6.286 6.357 3.452-2.368 5.365-4.542 6.286-6.357.955-1.886.838-3.362.314-4.385C13.486.878 10.4.28 8.717 2.01zM8 15C-7.333 4.868 3.279-3.04 7.824 1.143q.09.083.176.171a3 3 0 0 1 .176-.17C12.72-3.042 23.333 4.867 8 15"/></svg>';
@@ -65,11 +70,14 @@ function formatDistance(km) {
   return `${km.toLocaleString('de-DE', { maximumFractionDigits: 1 })} km`;
 }
 
-//Badges für Leistung, Ladeart und ggf. Entfernung (auch von der Favoritenliste in map.js genutzt)
+//Badges für Quelle (Community/Privat), Leistung, Ladeart und ggf. Entfernung
+//(auch von der Favoritenliste und dem Popup in map.js genutzt)
 export function stationBadges(station) {
   const fast = station.charging_type === 'Schnellladeeinrichtung';
   const power = station.power_kw != null ? `${escapeHtml(formatNumber(station.power_kw))} kW` : 'Leistung unbekannt';
   return `
+    ${station.source === 'community' ? '<span class="badge text-bg-info">Community</span>' : ''}
+    ${station.is_private ? '<span class="badge text-bg-dark">Privat</span>' : ''}
     <span class="badge ${fast ? 'text-bg-success' : 'text-bg-secondary'}">${power}</span>
     <span class="badge text-bg-light border">${fast ? 'Schnellladen' : 'Normalladen'}</span>
     ${station.distanceKm != null ? `<span class="badge text-bg-primary">${formatDistance(station.distanceKm)} entfernt</span>` : ''}`;
@@ -103,11 +111,21 @@ function renderCards() {
   cardsEl.innerHTML = currentStations.map((station, index) => {
     const connectors = [...new Set((station.connectors || []).map((c) => shortConnectorName(c.type)))];
     const points = station.points || 0;
+    const address = [station.post_code, station.place].filter(Boolean).join(' ');
+    const addressLine = address ? `${escapeHtml(address)} · ` : '';
 
     //Herz-Button (nur eingeloggt): position-relative z-2 legt ihn über den stretched-link,
     //damit ein Klick aufs Herz nicht die Kachel auswählt
     const heart = favorites.enabled
       ? `<button type="button" class="btn btn-link text-danger p-0 lh-1 position-relative z-2 flex-shrink-0" data-fav-index="${index}"></button>`
+      : '';
+
+    //Bearbeiten/Löschen nur bei eigenen Community-Säulen (position-relative z-2 über dem stretched-link)
+    const manageButtons = stationActions.canManage(station)
+      ? `<div class="d-flex gap-2 position-relative z-2 mt-2">
+           <button type="button" class="btn btn-outline-secondary btn-sm" data-edit-index="${index}">Bearbeiten</button>
+           <button type="button" class="btn btn-outline-danger btn-sm" data-delete-index="${index}">Löschen</button>
+         </div>`
       : '';
 
     return `
@@ -129,8 +147,9 @@ function renderCards() {
               ${connectors.map((c) => `<span class="badge rounded-pill text-bg-light border fw-normal">${escapeHtml(c)}</span>`).join(' ')}
             </p>
             <p class="card-text small text-muted mb-0">
-              ${escapeHtml(station.post_code)} ${escapeHtml(station.place)} · ${points} ${points === 1 ? 'Ladepunkt' : 'Ladepunkte'}
+              ${addressLine}${points} ${points === 1 ? 'Ladepunkt' : 'Ladepunkte'}
             </p>
+            ${manageButtons}
           </div>
         </div>
       </div>`;
@@ -213,6 +232,26 @@ export function showStationList(city, { title, label }, loadStations) {
   return showPage(1);
 }
 
+//beide Quellschalter (BNetzA und Community) aus: Hinweis statt Kacheln
+export function showNoSource() {
+  ++requestId; //noch laufende Anfragen sollen nichts mehr anzeigen
+  currentCity = null;
+  loadPage = null;
+  currentStations = [];
+  totalStations = 0;
+
+  heading.textContent = 'Ladesäulen';
+  info.textContent = '';
+  paginationEl.innerHTML = '';
+  cardsEl.setAttribute('aria-busy', 'false');
+  cardsEl.innerHTML = `
+    <div class="col-12 w-100">
+      <div class="alert alert-warning text-center mb-0" role="status">
+        Keine Datenquelle gewählt. Bitte schalten Sie „BNetzA anzeigen“ oder „Community anzeigen“ ein.
+      </div>
+    </div>`;
+}
+
 //keine Stadt gewählt (Deutschland-Übersicht): statt Kacheln einen Hinweis zeigen
 export function showCityPrompt() {
   ++requestId; //noch laufende Anfragen sollen nichts mehr anzeigen
@@ -284,10 +323,13 @@ async function showPage(page) {
 
 //Klick-Handler einmalig registrieren.
 //onSelect(station, city): Säule auf der Karte zeigen
-//favoriteOptions: { enabled, isFavorite(stationId), toggle(station, city) } für den Herz-Button
+//favoriteOptions: { enabled, isFavorite(stationId), toggle(station, city), actions: { canManage, edit, remove } }
 export function initStationCards(onSelect, favoriteOptions) {
   onCardClick = onSelect;
-  if (favoriteOptions) favorites = favoriteOptions;
+  if (favoriteOptions) {
+    favorites = favoriteOptions;
+    if (favoriteOptions.actions) stationActions = favoriteOptions.actions;
+  }
 
   cardsEl.addEventListener('click', (e) => {
     if (e.target.closest('[data-retry]')) {
@@ -299,6 +341,18 @@ export function initStationCards(onSelect, favoriteOptions) {
     const heart = e.target.closest('button[data-fav-index]');
     if (heart) {
       favorites.toggle(currentStations[Number(heart.dataset.favIndex)], currentCity);
+      return;
+    }
+
+    //Bearbeiten/Löschen eigener Community-Säulen
+    const editButton = e.target.closest('button[data-edit-index]');
+    if (editButton) {
+      stationActions.edit(currentStations[Number(editButton.dataset.editIndex)]);
+      return;
+    }
+    const deleteButton = e.target.closest('button[data-delete-index]');
+    if (deleteButton) {
+      stationActions.remove(currentStations[Number(deleteButton.dataset.deleteIndex)]);
       return;
     }
 

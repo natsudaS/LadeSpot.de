@@ -2,8 +2,9 @@
 
 //nötige Imports
 import {CircleMarker, DefaultIcon, LayerGroup, LeafletMap, Marker, TileLayer} from 'leaflet';
-import {escapeHtml, initStationCards, refreshFavoriteHearts, showCityPrompt, showCityStations, showStationList, stationBadges} from './stationCards.js';
+import {escapeHtml, initStationCards, refreshFavoriteHearts, showCityPrompt, showCityStations, showNoSource, showStationList, stationBadges} from './stationCards.js';
 import {initStationChart, updateStationChart} from './stationChart.js';
+import {initStationForm, openCreateStation, openDeleteStation, openEditStation, showToast} from './stationForm.js';
   
 
   //Map-Initialisierung
@@ -14,6 +15,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       
     const cityLayer = new LayerGroup().addTo(map);
     const stationsLayer = new LayerGroup();
+    const communityLayer = new LayerGroup().addTo(map); //Community-Säulen (immer sichtbar, auch ohne Stadt)
   
     const defaultIcon = new DefaultIcon(); //normal
     const favoriteIcon = new DefaultIcon({color: 'crimson'}); //Favoriten
@@ -37,6 +39,12 @@ import {initStationChart, updateStationChart} from './stationChart.js';
     const stationMarkersMap = new Map();
     const stationDataById = new Map();
 
+    //Community-Säulen: Cache der Backend-Antworten und IDs der Marker je Gruppe
+    const communityCache = new Map();
+    const cityCommunityIds = new Set();   //Community-Säulen der gewählten Stadt
+    const citylessCommunityIds = new Set(); //Community-Säulen ohne Stadt ("Außerhalb der Städte")
+    let cityCommunitySync = 0;
+
     function favoritesChanged() {
       saveFavoritesToSession();
       renderFavoritesList();
@@ -54,14 +62,14 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       favoritesChanged();
     }
 
-    function toggleFavorite(station, citySlug) {
+    function toggleFavorite(station, city_slug) {
       const stationId = station.station_id;
       if (favoritesMap.has(stationId)) {
         removeFavorite(stationId);
         return;
       }
       const { distanceKm, ...stationData } = station; //Entfernung wird nicht gespeichert
-      favoritesMap.set(stationId, { ...stationData, citySlug });
+      favoritesMap.set(stationId, { ...stationData, city_slug });
       stationMarkersMap.get(stationId)?.setIcon(favoriteIcon);
       favoritesChanged();
     }
@@ -70,6 +78,9 @@ import {initStationChart, updateStationChart} from './stationChart.js';
     const filters = {
       fastOnly: false,      //Schalter "Nur Schnelllader"
       favoritesOnly: false, //Schalter "Nur Favoriten" (nur eingeloggt)
+      showBNetzA: true,     //Schalter "BNetzA anzeigen"
+      showCommunity: true,  //Schalter "Community anzeigen"
+      mineOnly: false,      //Schalter "Nur meine Säulen" (nur eingeloggt)
       userPosition: null  //{lat, lon}, solange "In meiner Nähe" aktiv ist
     };
     let selectedCity = null;
@@ -153,6 +164,8 @@ import {initStationChart, updateStationChart} from './stationChart.js';
 
         fillCitySelect(cities);
         applyStartView(cities);
+        //Beim Kartenstart: Community-Säulen ohne Stadt (city=none) und ggf. die der Startstadt laden
+        syncCommunityMarkers();
       } catch (error) {
         console.error('Fehler beim Laden der Städte-Marker:', error);
       }
@@ -162,8 +175,9 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       }
     }
 
-  //Stadt-Auswahl-Dropdown über der Karte
+      //Stadt-Auswahl-Dropdown über der Karte
     const citySelect = document.getElementById("citySelect");
+    const OUTSIDE_CITY = { slug: 'none', name_de: 'Außerhalb der Städte', geo: null };
 
     function fillCitySelect(cities) {
       if (cities.length === 0) {
@@ -177,6 +191,8 @@ import {initStationChart, updateStationChart} from './stationChart.js';
         .slice()
         .sort((a, b) => a.name_de.localeCompare(b.name_de, "de"))
         .forEach((city) => citySelect.add(new Option(city.name_de, city.slug)));
+      //eigener Eintrag für Community-Säulen ohne Stadt (Backend-Filter city=none)
+      citySelect.add(new Option(OUTSIDE_CITY.name_de, OUTSIDE_CITY.slug));
 
       citySelect.disabled = false;
       syncCitySelect();
@@ -235,6 +251,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       if (city === selectedCity) return;
       selectedCity = city;
       syncCitySelect();
+      loadCityCommunity(city?.slug ?? null);
       refreshCards();
     }
 
@@ -290,7 +307,9 @@ import {initStationChart, updateStationChart} from './stationChart.js';
     }
 
     citySelect.addEventListener("change", () => {
-      const city = citiesData.find((c) => c.slug === citySelect.value);
+      const city = citySelect.value === OUTSIDE_CITY.slug
+        ? OUTSIDE_CITY
+        : citiesData.find((c) => c.slug === citySelect.value);
       if (city) selectCity(city);
     });
 
@@ -302,6 +321,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       if (city.geo?.lat && city.geo?.lon) {
         map.setView([city.geo.lat, city.geo.lon], 10);
       }
+      loadCityCommunity(city.slug);
       refreshCards();
     }
 
@@ -315,14 +335,23 @@ import {initStationChart, updateStationChart} from './stationChart.js';
 
     //Kacheln passend zu Stadt und Filtern anzeigen:
     //ohne Filter serverseitig paginiert, mit Filter die komplette Liste im Browser filtern/sortieren
-    function refreshCards() {
+    function refreshCards(forceChart = false) {
       //Favoritenliste hängt auch an Stadt und Schnelllader-Filter
       if (Auth.isLoggedIn()) {
         renderFavoritesList();
       }
 
+      //beide Quellschalter aus: Hinweis "Keine Datenquelle gewählt" (Karte, Kacheln, Chart)
+      const anySource = filters.showBNetzA || filters.showCommunity;
+      const sourcesKey = `${filters.showBNetzA}|${filters.showCommunity}|${filters.mineOnly}`;
+
       //Diagramm: Zahlen der gewählten Stadt, Schnellladen hervorheben, wenn der Filter aktiv ist
-      updateStationChart(selectedCity, filters.fastOnly);
+      updateStationChart(selectedCity, filters.fastOnly, anySource, sourcesKey, forceChart);
+
+      if (!anySource) {
+        showNoSource();
+        return;
+      }
 
       if (!selectedCity) {
         //Übersicht: mit "Nur Favoriten" alle Favoriten aus allen Städten zeigen, sonst Hinweis "Stadt wählen"
@@ -334,23 +363,42 @@ import {initStationChart, updateStationChart} from './stationChart.js';
         return;
       }
       const city = selectedCity;
-      const { fastOnly, favoritesOnly, userPosition } = filters;
+      const { fastOnly, favoritesOnly, userPosition, showBNetzA, showCommunity, mineOnly } = filters;
 
-      if (!fastOnly && !favoritesOnly && !userPosition) {
+      //nur BNetzA ohne weitere clientseitige Filter: serverseitige Paginierung über InfraNode bleibt
+      if (!fastOnly && !favoritesOnly && !userPosition && !mineOnly && showBNetzA && !showCommunity && city.slug !== OUTSIDE_CITY.slug) {
         showCityStations(city);
         return;
       }
 
-      const what = favoritesOnly
-        ? (fastOnly ? 'Schnelllader-Favoriten' : 'Favoriten')
-        : (fastOnly ? 'Schnelllader' : 'Ladesäulen');
-      const title = userPosition ? `${what} in Ihrer Nähe (${city.name_de})` : `${what} in ${city.name_de}`;
+      const what = mineOnly
+        ? (fastOnly ? 'Eigene Schnelllader' : 'Eigene Säulen')
+        : favoritesOnly
+          ? (fastOnly ? 'Schnelllader-Favoriten' : 'Favoriten')
+          : (fastOnly ? 'Schnelllader' : 'Ladesäulen');
+      const title = userPosition
+        ? `${what} in Ihrer Nähe (${city.name_de})`
+        : city.slug === OUTSIDE_CITY.slug
+          ? `${what} außerhalb der Städte`
+          : `${what} in ${city.name_de}`;
 
       showStationList(city, { title, label: what }, async () => {
-        let list = await loadCityStations(city.slug);
-        if (fastOnly) {
-          list = list.filter(isFastCharger);
+        const loads = [];
+        //BNetzA: kann nicht filtern -> Schnelllader im Browser filtern ("Nur meine Säulen" gilt nur für Community);
+        //BNetzA hat keine stadtlosen Säulen
+        if (showBNetzA && !mineOnly && city.slug !== OUTSIDE_CITY.slug) {
+          loads.push(loadCityStations(city.slug).then((list) => (fastOnly ? list.filter(isFastCharger) : list)));
         }
+        //Community: Filter (Stadt, Schnelllader, nur meine) erledigt das Backend
+        if (showCommunity) {
+          loads.push(fetchCommunityStations(city.slug));
+        }
+        const results = await Promise.allSettled(loads);
+        if (results.length > 0 && results.every((r) => r.status === 'rejected')) {
+          throw results[0].reason;
+        }
+        let list = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+
         if (favoritesOnly) {
           list = list.filter((s) => favoritesMap.has(s.station_id));
         }
@@ -377,8 +425,14 @@ import {initStationChart, updateStationChart} from './stationChart.js';
 
     //Stadt einer Säule bestimmen (für Favoriten-Kacheln ohne gewählte Stadt)
     function cityForStation(station) {
-      return citiesData.find((c) => c.slug === station.citySlug)
-          ?? null;
+      return citiesData.find((c) => c.slug === station.city_slug) ?? null;
+    }
+
+    //gehört die Säule zur Stadt? ("Außerhalb der Städte": Säulen ohne Stadt)
+    function favoriteInCity(station, city) {
+      if (!station || !city) return false;
+      if (city.slug === OUTSIDE_CITY.slug) return !station.city_slug;
+      return station.city_slug === city.slug;
     }
 
   //Schalter "Nur Schnelllader": Marker auf der Karte und Kacheln filtern
@@ -386,6 +440,13 @@ import {initStationChart, updateStationChart} from './stationChart.js';
 
     function markerMatchesFilter(stationId) {
       const station = stationDataById.get(stationId);
+      const isCommunity = station?.source === 'community';
+      if (isCommunity) {
+        if (!filters.showCommunity) return false;
+      } else if (!filters.showBNetzA || filters.mineOnly) {
+        //"Nur meine Säulen" gilt nur für Community-Säulen, BNetzA-Säulen sind nie eigene
+        return false;
+      }
       return (!filters.fastOnly || (station && isFastCharger(station))) &&
              (!filters.favoritesOnly || favoritesMap.has(stationId));
     }
@@ -393,10 +454,12 @@ import {initStationChart, updateStationChart} from './stationChart.js';
     //alle geladenen Marker an die aktuellen Filter anpassen
     function applyMarkerFilter() {
       stationMarkersMap.forEach((marker, stationId) => {
+        const station = stationDataById.get(stationId);
+        const layer = station?.source === 'community' ? communityLayer : stationsLayer;
         if (markerMatchesFilter(stationId)) {
-          stationsLayer.addLayer(marker);
+          layer.addLayer(marker);
         } else {
-          stationsLayer.removeLayer(marker);
+          layer.removeLayer(marker);
         }
       });
     }
@@ -405,11 +468,31 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       filters.fastOnly = fastOnlySwitch.checked;
       applyMarkerFilter();
       refreshCards(); //aktualisiert auch Favoritenliste und Diagramm
+      syncCommunityMarkers(); //Community-Filter (charging_type) hängt am Schnelllader-Schalter
+    });
+
+  //Schalter "BNetzA anzeigen" und "Community anzeigen": wirken auf Karte, Kacheln und Chart
+    const bnetzaSwitch = document.getElementById("bnetzaSwitch");
+    const communitySwitch = document.getElementById("communitySwitch");
+
+    bnetzaSwitch.addEventListener("change", () => {
+      filters.showBNetzA = bnetzaSwitch.checked;
+      applyMarkerFilter();
+      refreshCards();
+    });
+
+    communitySwitch.addEventListener("change", () => {
+      filters.showCommunity = communitySwitch.checked;
+      if (filters.showCommunity) {
+        syncCommunityMarkers();
+      }
+      applyMarkerFilter();
+      refreshCards();
     });
 
     //Diagramm: Klick auf "Schnellladen" schaltet den Schalter um (als hätte man ihn selbst geklickt)
     initStationChart({
-      loadStations: loadCityStations,
+      loadStations: loadStatsStations,
       onFastSliceClick: () => {
         fastOnlySwitch.checked = !fastOnlySwitch.checked;
         fastOnlySwitch.dispatchEvent(new Event("change"));
@@ -418,15 +501,25 @@ import {initStationChart, updateStationChart} from './stationChart.js';
 
   //Schalter "Nur Favoriten": nur eingeloggt sichtbar, filtert Marker und Kacheln
     const favoritesOnlySwitch = document.getElementById("favoritesOnlySwitch");
+    const mineOnlySwitch = document.getElementById("mineOnlySwitch");
 
     if (Auth.isLoggedIn()) {
       document.getElementById("favoritesOnlyWrapper").classList.remove("d-none");
+      document.getElementById("mineOnlyWrapper").classList.remove("d-none");
     }
 
     favoritesOnlySwitch.addEventListener("change", () => {
       filters.favoritesOnly = favoritesOnlySwitch.checked;
       applyMarkerFilter();
       refreshCards();
+    });
+
+  //Schalter "Nur meine Säulen": nur eingeloggt sichtbar, Backend-Filter mine=true für Community-Säulen
+    mineOnlySwitch.addEventListener("change", () => {
+      filters.mineOnly = mineOnlySwitch.checked;
+      applyMarkerFilter();
+      refreshCards();
+      syncCommunityMarkers();
     });
 
   //"Ladesäulen in meiner Nähe": Standort per Geolocation-API des Browsers, nächste Stadt suchen,
@@ -498,6 +591,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
           filters.userPosition = position;
           selectedCity = nearestCity;
           citySelect.value = nearestCity.slug;
+          loadCityCommunity(nearestCity.slug);
           setNearbyButton("active");
 
           //eigenen Standort als blauen Punkt markieren und dorthin zoomen
@@ -532,6 +626,12 @@ import {initStationChart, updateStationChart} from './stationChart.js';
       document.getElementById("map").scrollIntoView({ behavior: "smooth", block: "center" });
       map.setView([station.lat, station.lon], 16);
 
+      //Community-Marker sind bereits geladen (Stadt oder "Außerhalb der Städte")
+      if (station.source === 'community') {
+        stationMarkersMap.get(station.station_id)?.openTooltip();
+        return;
+      }
+
       //Marker der Stadt laden (falls noch nicht geschehen) und Säulen-Ebene sofort zeigen.
       //Bei "Alle Favoriten" gibt es keine gewählte Stadt -> aus der Säule ableiten
       city ??= cityForStation(station);
@@ -550,28 +650,289 @@ import {initStationChart, updateStationChart} from './stationChart.js';
     initStationCards(showStationOnMap, {
       enabled: Auth.isLoggedIn(), //Herz auf den Kacheln nur eingeloggt
       isFavorite: (stationId) => favoritesMap.has(stationId),
-      toggle: (station, city) => toggleFavorite(station, city?.slug ?? station.citySlug) //bei "Alle Favoriten" ist city null
+      toggle: (station, city) => toggleFavorite(station, city?.slug ?? station.city_slug), //bei "Alle Favoriten" ist city null
+      actions: {
+        canManage: (station) => Auth.isLoggedIn() && station.source === 'community' && station.is_own,
+        edit: (station) => openEditStation(station),
+        remove: (station) => openDeleteStation(station)
+      }
     });
+
+  //eigene Community-Säulen anlegen, bearbeiten und löschen (js/stationForm.js)
+    //nächste Stadt per vorhandener Distanzfunktion, höchstens 25 km entfernt
+    function findNearestCity(lat, lon) {
+      const point = { lat, lon };
+      let nearest = null;
+      let nearestDistance = Infinity;
+      citiesData.forEach((city) => {
+        if (!city?.geo?.lat || !city?.geo?.lon) return;
+        const d = distanceKm(point, city.geo);
+        if (d < nearestDistance) {
+          nearestDistance = d;
+          nearest = city;
+        }
+      });
+      return nearestDistance <= 25 ? nearest : null;
+    }
+
+    let locationPick = null; //{ callback, hint }
+
+    function stopLocationPick() {
+      if (!locationPick) return;
+      map.getContainer().style.cursor = '';
+      document.removeEventListener('keydown', onPickKeydown);
+      map.off('click', onMapClickForLocation);
+      locationPick.hint.hide();
+      locationPick = null;
+      addStationButton.classList.remove('active');
+      addStationButton.setAttribute('aria-pressed', 'false');
+      addStationButton.textContent = '+ Ladesäule hinzufügen';
+    }
+
+    function onPickKeydown(event) {
+      if (event.key === 'Escape') stopLocationPick();
+    }
+
+    function onMapClickForLocation(event) {
+      const callback = locationPick.callback;
+      const { lat, lng } = event.latlng;
+      stopLocationPick();
+      callback(lat, lng);
+    }
+
+    function startLocationPick(callback) {
+      stopLocationPick();
+      locationPick = {
+        callback,
+        hint: showToast('Klicke auf die Karte, um den Standort zu wählen', 'primary', { autohide: false })
+      };
+      map.getContainer().style.cursor = 'crosshair';
+      map.on('click', onMapClickForLocation);
+      document.addEventListener('keydown', onPickKeydown);
+      addStationButton.classList.add('active');
+      addStationButton.setAttribute('aria-pressed', 'true');
+      addStationButton.textContent = 'Standort wählen … (Esc bricht ab)';
+    }
+
+    const addStationButton = document.getElementById('addStationButton');
+    if (Auth.isLoggedIn()) {
+      addStationButton.classList.remove('d-none');
+      addStationButton.addEventListener('click', () => {
+        if (locationPick) {
+          stopLocationPick();
+          return;
+        }
+        startLocationPick((lat, lon) => openCreateStation(lat, lon));
+      });
+    }
+
+    //nach Anlegen/Ändern/Löschen: Cache leeren, Marker/Kacheln/Chart neu laden
+    function reloadCommunityAfterChange() {
+      clearCommunityCache();
+      syncCommunityMarkers();
+      refreshCards(true);
+    }
+
+    initStationForm({
+      getNearestCity: findNearestCity,
+      requestLocation: (callback) => startLocationPick(callback),
+      onSaved: (station) => {
+        if (favoritesMap.has(station.station_id)) {
+          const old = favoritesMap.get(station.station_id);
+          favoritesMap.set(station.station_id, { ...station, city_slug: station.city_slug ?? old.city_slug });
+          favoritesChanged();
+        }
+        reloadCommunityAfterChange();
+      },
+      onDeleted: (station) => {
+        if (favoritesMap.delete(station.station_id)) favoritesChanged();
+        reloadCommunityAfterChange();
+      }
+    });
+
+  //Community-Säulen vom eigenen Backend
+    //Filter (Stadt, Schnelllader, nur meine) erledigt das Backend; Antworten werden im Cache gehalten
+    function fetchCommunityStations(city_slug, { useFastFilter = true } = {}) {
+      const key = `${city_slug}|${useFastFilter && filters.fastOnly}|${filters.mineOnly}`;
+      if (communityCache.has(key)) return communityCache.get(key);
+
+      const params = new URLSearchParams({ city: city_slug });
+      if (useFastFilter && filters.fastOnly) params.set('charging_type', 'Schnellladeeinrichtung');
+      if (filters.mineOnly && Auth.isLoggedIn()) params.set('mine', 'true');
+
+      const load = apiFetch(`/stations?${params}`)
+        .then((list) => (Array.isArray(list) ? list : []))
+        .catch((error) => {
+          communityCache.delete(key); //bei Fehler später erneut versuchen
+          throw error;
+        });
+      communityCache.set(key, load);
+      return load;
+    }
+
+    //nach Anlegen/Ändern/Löschen einer Community-Säule den Cache leeren
+    function clearCommunityCache() {
+      communityCache.clear();
+    }
+
+    //alle Säulen einer Stadt für das Diagramm (je nach Quellschaltern)
+    async function loadStatsStations(city_slug) {
+      const loads = [];
+      //BNetzA hat keine stadtlosen Säulen ("Außerhalb der Städte" = city=none)
+      if (filters.showBNetzA && !filters.mineOnly && city_slug !== OUTSIDE_CITY.slug) loads.push(loadCityStations(city_slug));
+      if (filters.showCommunity) loads.push(fetchCommunityStations(city_slug, { useFastFilter: false }));
+      const results = await Promise.allSettled(loads);
+      return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+    }
+
+    function removeStationMarkers(ids) {
+      ids.forEach((stationId) => {
+        const marker = stationMarkersMap.get(stationId);
+        const data = stationDataById.get(stationId);
+        if (marker) {
+          (data?.source === 'community' ? communityLayer : stationsLayer).removeLayer(marker);
+        }
+        stationMarkersMap.delete(stationId);
+        stationDataById.delete(stationId);
+      });
+      ids.clear();
+    }
+
+    function addCommunityMarkers(stations, ids) {
+      stations.forEach((station) => {
+        const marker = addStationMarker(station, 'community', station.city_slug ?? null);
+        if (marker) ids.add(station.station_id);
+      });
+    }
+
+    //Community-Säulen der gewählten Stadt (null = Deutschland-Übersicht)
+    async function loadCityCommunity(city_slug) {
+      const sync = ++cityCommunitySync;
+      removeStationMarkers(cityCommunityIds);
+      if (!filters.showCommunity || !city_slug || city_slug === 'none') return;
+
+      let stations;
+      try {
+        stations = await fetchCommunityStations(city_slug);
+      } catch (error) {
+        console.error(`Fehler beim Laden der Community-Säulen für ${city_slug}:`, error);
+        return;
+      }
+      if (sync !== cityCommunitySync || !filters.showCommunity) return; //inzwischen andere Stadt/Filter
+      addCommunityMarkers(stations, cityCommunityIds);
+    }
+
+    //Community-Säulen ohne Stadt (city=none): bleiben auch in der Übersicht auf der Karte
+    async function loadCitylessCommunity() {
+      if (!filters.showCommunity) return;
+      let stations;
+      try {
+        stations = await fetchCommunityStations('none');
+      } catch (error) {
+        console.error('Fehler beim Laden der Community-Säulen ohne Stadt:', error);
+        return;
+      }
+      if (!filters.showCommunity) return;
+      removeStationMarkers(citylessCommunityIds);
+      addCommunityMarkers(stations, citylessCommunityIds);
+    }
+
+    //Marker der Community-Quelle für die aktuelle Stadt und "Außerhalb der Städte" aktualisieren
+    function syncCommunityMarkers() {
+      loadCityCommunity(selectedCity?.slug ?? null);
+      loadCitylessCommunity();
+    }
 
   //Ladesäulenmarker (Zoomstufe > 9)
     //gibt ein Promise mit allen Säulen der Stadt zurück, damit man auf das Laden warten kann
     //(z.B. beim Klick auf eine Kachel oder für die gefilterten Kacheln)
-    function loadCityStations(citySlug) {
-      if (!cityStationLoads.has(citySlug)) {
-        const load = fetchCityStations(citySlug).catch((error) => {
-          cityStationLoads.delete(citySlug); //bei Fehler später erneut versuchen dürfen
+    function loadCityStations(city_slug) {
+      if (!cityStationLoads.has(city_slug)) {
+        const load = fetchCityStations(city_slug).catch((error) => {
+          cityStationLoads.delete(city_slug); //bei Fehler später erneut versuchen dürfen
           throw error;
         });
-        cityStationLoads.set(citySlug, load);
+        cityStationLoads.set(city_slug, load);
       }
-      return cityStationLoads.get(citySlug);
+      return cityStationLoads.get(city_slug);
     }
 
-    async function fetchCityStations(citySlug) {
-      console.log("fetchCityStations called", citySlug);
+    //Popup für eigene Community-Säulen: Favorit, Bearbeiten und Löschen
+    function createOwnStationPopup(station, city_slug) {
+      const container = document.createElement('div');
+      container.innerHTML = `
+        <div class="fw-semibold mb-2">${escapeHtml(station.operator || 'Ladesäule')}</div>
+        <div class="mb-2">${stationBadges(station)}</div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-danger btn-sm" data-fav>♥ Favorit</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-edit>Bearbeiten</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" data-delete>Löschen</button>
+        </div>`;
+      const favButton = container.querySelector('[data-fav]');
+      const updateFavButton = () => {
+        const isFav = favoritesMap.has(station.station_id);
+        favButton.textContent = isFav ? '♥ Favorit entfernen' : '♥ Favorit';
+        favButton.classList.toggle('btn-danger', isFav);
+        favButton.classList.toggle('btn-outline-danger', !isFav);
+      };
+      updateFavButton();
+      favButton.addEventListener('click', () => {
+        toggleFavorite(station, city_slug);
+        updateFavButton();
+      });
+      container.querySelector('[data-edit]').addEventListener('click', () => {
+        map.closePopup();
+        openEditStation(station);
+      });
+      container.querySelector('[data-delete]').addEventListener('click', () => {
+        map.closePopup();
+        openDeleteStation(station);
+      });
+      return container;
+    }
+
+    //Marker für eine Ladesäule anlegen (source: 'bnetza' oder 'community')
+    function addStationMarker(station, source, city_slug) {
+      const stationId = station.station_id;
+      if (!stationId || !station.lat || !station.lon || stationMarkersMap.has(stationId)) return null;
+
+      const isFav = favoritesMap.has(stationId);
+      const stationMarker = new Marker([station.lat, station.lon], { icon: isFav ? favoriteIcon : defaultIcon });
+
+      stationMarkersMap.set(stationId, stationMarker);
+      stationDataById.set(stationId, { ...station, source });
+
+      stationMarker.bindTooltip(`<b>${escapeHtml(station.operator || 'Ladesäule')}, ID:${escapeHtml(station.station_id || 'Unknown')}</b><br />${escapeHtml(station.charging_type || '')}`);
+
+      stationMarker.on('pointerover', function () { this.openTooltip(); });
+      stationMarker.on('pointerout', function () { this.closeTooltip(); });
+
+      if (source === 'community' && station.is_own && Auth.isLoggedIn()) {
+        //eigene Community-Säule: Popup mit Favorit/Bearbeiten/Löschen
+        stationMarker.bindPopup(() => createOwnStationPopup(station, city_slug));
+        stationMarker.on('click', function () { this.openPopup(); });
+      } else {
+        stationMarker.on('click', () => {
+          if (Auth.isLoggedIn()) {
+            toggleFavorite(station, city_slug); //war Favorit -> entfernen, sonst hinzufügen
+          } else {
+            stationMarker.bindPopup('Melde Dich an, um Favoriten zu speichern: <a href="login.html">Zum Login</a>');
+          }
+        });
+      }
+
+      //nur anzeigen, wenn die Säule zu den aktiven Filtern passt
+      if (markerMatchesFilter(stationId)) {
+        (source === 'community' ? communityLayer : stationsLayer).addLayer(stationMarker);
+      }
+      return stationMarker;
+    }
+
+    async function fetchCityStations(city_slug) {
+      console.log("fetchCityStations called", city_slug);
 
       try {
-        const responseCharging = await fetch(`https://infranode.dev/api/v1/cities/${citySlug}/charging`);
+        const responseCharging = await fetch(`https://infranode.dev/api/v1/cities/${city_slug}/charging`);
 
         if (!responseCharging.ok) {
           throw new Error(`HTTP-Fehler! Status: ${responseCharging.status}`);
@@ -580,41 +941,15 @@ import {initStationChart, updateStationChart} from './stationChart.js';
         const responseDataCharging = await responseCharging.json(); 
         const chargingStations = responseDataCharging.data.payload.stations; 
 
-        console.log("Stations try-loop entered");
-          
         chargingStations.forEach(station => { 
           if (station.lat && station.lon) { 
-            const stationId = station.station_id;
-
-            //Ladesäulenmarker
-            const isFav = favoritesMap.has(stationId);
-            const stationMarker = new Marker([station.lat, station.lon], { icon: isFav ? favoriteIcon : defaultIcon });
-
-            stationMarkersMap.set(stationId, stationMarker);
-            stationDataById.set(stationId, station);
-
-            stationMarker.bindTooltip(`<b>${station.operator || 'Ladesäule'}, ID:${station.station_id || 'Unknown'}</b><br />${station.charging_type || ''}`); 
-
-            stationMarker.on('pointerover', function () { this.openTooltip(); });  
-            stationMarker.on('pointerout', function () { this.closeTooltip(); });
-                
-            stationMarker.on('click', () => {
-              if(Auth.isLoggedIn()){
-                toggleFavorite(station, citySlug); //war Favorit -> entfernen, sonst hinzufügen
-              } else {
-                stationMarker.bindPopup('Melde Dich an, um Favoriten zu speichern: <a href="login.html">Zum Login</a>');
-              }              
-            });
-            //nur anzeigen, wenn die Säule zum Schnelllader-Filter passt
-            if (markerMatchesFilter(stationId)) {
-              stationsLayer.addLayer(stationMarker);
-            }
+            addStationMarker(station, 'bnetza', city_slug);
           }
         });
 
         return chargingStations;
       } catch (err) {
-        console.error(`Fehler beim Laden der Säulen für ${citySlug}:`, err);
+        console.error(`Fehler beim Laden der Säulen für ${city_slug}:`, err);
         throw err; //an Aufrufer weitergeben (z.B. Kacheln zeigen dann "Erneut versuchen")
       }
     }
@@ -700,7 +1035,7 @@ import {initStationChart, updateStationChart} from './stationChart.js';
                 ${escapeHtml(station.operator || 'Ladesäule')}
               </button>
               <div class="my-1">${stationBadges(station)}</div>
-              <div class="text-muted">${escapeHtml(station.post_code)} ${escapeHtml(station.place)}</div>
+              <div class="text-muted">${escapeHtml([station.post_code, station.place].filter(Boolean).join(' '))}</div>
             </div>
             <button type="button" class="btn-close fav-delete position-relative z-2 flex-shrink-0" aria-label="Favorit entfernen" title="Favorit entfernen"></button>
           </div>`;

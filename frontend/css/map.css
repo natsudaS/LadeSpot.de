@@ -7,6 +7,24 @@
    min-height: 400px;
  }
 
+ /* Toasts über den Modals und Leaflet-Bedienelementen halten */
+ #toastContainer {
+  z-index: 1090;
+ }
+
+ /* Zahlenfelder: Bootstrap-Validierungssymbole und das zusätzliche padding-right
+    würden die Spinner-Pfeile verschieben. Deshalb bei number-Inputs nur die Rahmenfarbe. */
+ input[type="number"].form-control.is-valid,
+ input[type="number"].form-control.is-invalid {
+  padding-right: 0.75rem;
+  background-image: none;
+ }
+
+ /* Fehlermeldung unter einer Input-Group anzeigen (z.B. Leistung mit kW-Suffix) */
+ .input-group:has(.is-invalid) + .invalid-feedback {
+  display: block;
+ }
+
  /* Favoriten-Sidebar neben der Karte gleich hoch wie die Karte (nur ab "lg";
     darunter steckt sie in der ausklappbaren Seitenleiste und scrollt dort) */
  @media (min-width: 992px) {

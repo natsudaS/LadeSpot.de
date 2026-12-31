@@ -22,6 +22,7 @@ const HIGHLIGHT_OFFSET = 16;
 let chart = null;
 let stats = null;          //Zahlen der aktuellen Stadt
 let currentCity = null;
+let currentSourcesKey = null; //Quellschalter-Kombination, für die stats gelten
 let highlightFast = false;
 let requestId = 0;
 let loadStations = async () => [];
@@ -124,16 +125,21 @@ function isOpen() {
 }
 
 //Stadt wechseln (oder null in der Übersicht) und Hervorhebung an den Schnelllader-Filter anpassen
-export async function updateStationChart(city, fastOnly) {
+//hasSource: false, wenn beide Quellschalter (BNetzA und Community) aus sind
+//sourcesKey: ändert sich mit den Quellschaltern, dann Zahlen neu laden
+//            (auch wenn die Stadt gleich bleibt)
+//forceReload: true nach Anlegen/Ändern/Löschen einer Community-Säule (Zahlen neu laden)
+export async function updateStationChart(city, fastOnly, hasSource = true, sourcesKey = '', forceReload = false) {
   highlightFast = fastOnly;
 
-  //Übersicht: keine Stadt -> Statistik nicht verfügbar
-  if (!city) {
+  //Übersicht (keine Stadt) oder keine Datenquelle -> Statistik nicht verfügbar
+  if (!city || !hasSource) {
     currentCity = null;
+    currentSourcesKey = null;
     stats = null;
     ++requestId;
     toggleBtn.disabled = true;
-    toggleBtn.title = 'Wählen Sie zuerst eine Stadt aus';
+    toggleBtn.title = hasSource ? 'Wählen Sie zuerst eine Stadt aus' : 'Keine Datenquelle gewählt';
     bootstrap.Collapse.getOrCreateInstance(collapseEl, { toggle: false }).hide();
     return;
   }
@@ -141,17 +147,20 @@ export async function updateStationChart(city, fastOnly) {
   toggleBtn.disabled = false;
   toggleBtn.title = '';
 
-  //gleiche Stadt: nur die Hervorhebung aktualisieren
-  if (city === currentCity && stats) {
+  //gleiche Stadt und gleiche Quellen: nur die Hervorhebung aktualisieren
+  if (!forceReload && city === currentCity && stats && sourcesKey === currentSourcesKey) {
     if (isOpen()) renderChart();
     return;
   }
 
   currentCity = city;
+  currentSourcesKey = sourcesKey;
   stats = null;
   const thisRequest = ++requestId;
 
-  titleEl.textContent = `Normal- und Schnellladen in ${city.name_de}`;
+  titleEl.textContent = city.slug === 'none'
+    ? 'Normal- und Schnellladen außerhalb der Städte'
+    : `Normal- und Schnellladen in ${city.name_de}`;
   summaryEl.innerHTML = '';
   statusEl.className = 'small text-muted mb-0';
   statusEl.textContent = 'Statistik wird geladen …';
@@ -168,6 +177,7 @@ export async function updateStationChart(city, fastOnly) {
     if (thisRequest !== requestId) return;
     console.error(`Fehler beim Laden der Statistik für ${city.slug}:`, error);
     currentCity = null; //beim nächsten Aufruf erneut versuchen
+    currentSourcesKey = null;
     statusEl.className = 'small text-danger mb-0';
     statusEl.textContent = 'Die Statistik konnte nicht geladen werden.';
   }

@@ -124,15 +124,18 @@ function validateStation(body) {
     value.lon = body.lon;
   }
 
-  // post_code
+  // post_code (optional)
+  const rawPostCode = body.post_code;
   const postCode =
-    typeof body.post_code === 'string'
-      ? body.post_code.trim()
-      : Number.isInteger(body.post_code)
-        ? String(body.post_code)
+    typeof rawPostCode === 'string'
+      ? rawPostCode.trim()
+      : Number.isInteger(rawPostCode)
+        ? String(rawPostCode)
         : null;
-  if (!postCode || !/^\d{5}$/.test(postCode)) {
-    errors.push('Feld post_code: Pflicht, genau 5 Ziffern.');
+  if (rawPostCode === undefined || rawPostCode === null || postCode === '') {
+    value.post_code = null;
+  } else if (!/^\d{5}$/.test(postCode)) {
+    errors.push('Feld post_code: optional, wenn angegeben genau 5 Ziffern.');
   } else {
     value.post_code = postCode;
   }
