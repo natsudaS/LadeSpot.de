@@ -158,7 +158,9 @@ export async function updateStationChart(city, fastOnly, hasSource = true, sourc
   stats = null;
   const thisRequest = ++requestId;
 
-  titleEl.textContent = `Normal- und Schnellladen in ${city.name_de}`;
+  titleEl.textContent = city.slug === 'none'
+    ? 'Normal- und Schnellladen außerhalb der Städte'
+    : `Normal- und Schnellladen in ${city.name_de}`;
   summaryEl.innerHTML = '';
   statusEl.className = 'small text-muted mb-0';
   statusEl.textContent = 'Statistik wird geladen …';

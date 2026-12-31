@@ -70,11 +70,14 @@ function formatDistance(km) {
   return `${km.toLocaleString('de-DE', { maximumFractionDigits: 1 })} km`;
 }
 
-//Badges für Leistung, Ladeart und ggf. Entfernung (auch von der Favoritenliste in map.js genutzt)
+//Badges für Quelle (Community/Privat), Leistung, Ladeart und ggf. Entfernung
+//(auch von der Favoritenliste und dem Popup in map.js genutzt)
 export function stationBadges(station) {
   const fast = station.charging_type === 'Schnellladeeinrichtung';
   const power = station.power_kw != null ? `${escapeHtml(formatNumber(station.power_kw))} kW` : 'Leistung unbekannt';
   return `
+    ${station.source === 'community' ? '<span class="badge text-bg-info">Community</span>' : ''}
+    ${station.is_private ? '<span class="badge text-bg-dark">Privat</span>' : ''}
     <span class="badge ${fast ? 'text-bg-success' : 'text-bg-secondary'}">${power}</span>
     <span class="badge text-bg-light border">${fast ? 'Schnellladen' : 'Normalladen'}</span>
     ${station.distanceKm != null ? `<span class="badge text-bg-primary">${formatDistance(station.distanceKm)} entfernt</span>` : ''}`;

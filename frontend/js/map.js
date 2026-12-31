@@ -175,8 +175,9 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
       }
     }
 
-  //Stadt-Auswahl-Dropdown über der Karte
+      //Stadt-Auswahl-Dropdown über der Karte
     const citySelect = document.getElementById("citySelect");
+    const OUTSIDE_CITY = { slug: 'none', name_de: 'Außerhalb der Städte', geo: null };
 
     function fillCitySelect(cities) {
       if (cities.length === 0) {
@@ -190,6 +191,8 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
         .slice()
         .sort((a, b) => a.name_de.localeCompare(b.name_de, "de"))
         .forEach((city) => citySelect.add(new Option(city.name_de, city.slug)));
+      //eigener Eintrag für Community-Säulen ohne Stadt (Backend-Filter city=none)
+      citySelect.add(new Option(OUTSIDE_CITY.name_de, OUTSIDE_CITY.slug));
 
       citySelect.disabled = false;
       syncCitySelect();
@@ -304,7 +307,9 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
     }
 
     citySelect.addEventListener("change", () => {
-      const city = citiesData.find((c) => c.slug === citySelect.value);
+      const city = citySelect.value === OUTSIDE_CITY.slug
+        ? OUTSIDE_CITY
+        : citiesData.find((c) => c.slug === citySelect.value);
       if (city) selectCity(city);
     });
 
@@ -361,7 +366,7 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
       const { fastOnly, favoritesOnly, userPosition, showBNetzA, showCommunity, mineOnly } = filters;
 
       //nur BNetzA ohne weitere clientseitige Filter: serverseitige Paginierung über InfraNode bleibt
-      if (!fastOnly && !favoritesOnly && !userPosition && !mineOnly && showBNetzA && !showCommunity) {
+      if (!fastOnly && !favoritesOnly && !userPosition && !mineOnly && showBNetzA && !showCommunity && city.slug !== OUTSIDE_CITY.slug) {
         showCityStations(city);
         return;
       }
@@ -371,12 +376,17 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
         : favoritesOnly
           ? (fastOnly ? 'Schnelllader-Favoriten' : 'Favoriten')
           : (fastOnly ? 'Schnelllader' : 'Ladesäulen');
-      const title = userPosition ? `${what} in Ihrer Nähe (${city.name_de})` : `${what} in ${city.name_de}`;
+      const title = userPosition
+        ? `${what} in Ihrer Nähe (${city.name_de})`
+        : city.slug === OUTSIDE_CITY.slug
+          ? `${what} außerhalb der Städte`
+          : `${what} in ${city.name_de}`;
 
       showStationList(city, { title, label: what }, async () => {
         const loads = [];
-        //BNetzA: kann nicht filtern -> Schnelllader im Browser filtern ("Nur meine Säulen" gilt nur für Community)
-        if (showBNetzA && !mineOnly) {
+        //BNetzA: kann nicht filtern -> Schnelllader im Browser filtern ("Nur meine Säulen" gilt nur für Community);
+        //BNetzA hat keine stadtlosen Säulen
+        if (showBNetzA && !mineOnly && city.slug !== OUTSIDE_CITY.slug) {
           loads.push(loadCityStations(city.slug).then((list) => (fastOnly ? list.filter(isFastCharger) : list)));
         }
         //Community: Filter (Stadt, Schnelllader, nur meine) erledigt das Backend
@@ -418,9 +428,10 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
       return citiesData.find((c) => c.slug === station.city_slug) ?? null;
     }
 
-    //gehört die Säule zur Stadt?
+    //gehört die Säule zur Stadt? ("Außerhalb der Städte": Säulen ohne Stadt)
     function favoriteInCity(station, city) {
       if (!station || !city) return false;
+      if (city.slug === OUTSIDE_CITY.slug) return !station.city_slug;
       return station.city_slug === city.slug;
     }
 
@@ -767,7 +778,8 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
     //alle Säulen einer Stadt für das Diagramm (je nach Quellschaltern)
     async function loadStatsStations(city_slug) {
       const loads = [];
-      if (filters.showBNetzA && !filters.mineOnly) loads.push(loadCityStations(city_slug));
+      //BNetzA hat keine stadtlosen Säulen ("Außerhalb der Städte" = city=none)
+      if (filters.showBNetzA && !filters.mineOnly && city_slug !== OUTSIDE_CITY.slug) loads.push(loadCityStations(city_slug));
       if (filters.showCommunity) loads.push(fetchCommunityStations(city_slug, { useFastFilter: false }));
       const results = await Promise.allSettled(loads);
       return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
@@ -850,6 +862,7 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
       const container = document.createElement('div');
       container.innerHTML = `
         <div class="fw-semibold mb-2">${escapeHtml(station.operator || 'Ladesäule')}</div>
+        <div class="mb-2">${stationBadges(station)}</div>
         <div class="d-flex flex-wrap gap-2">
           <button type="button" class="btn btn-outline-danger btn-sm" data-fav>♥ Favorit</button>
           <button type="button" class="btn btn-outline-secondary btn-sm" data-edit>Bearbeiten</button>
