@@ -1,0 +1,14 @@
+{
+  "name": "ladespot",
+  "version": "1.0.0",
+  "description": "Startet Frontend und Backend von LadeSpot.de mit einem Befehl",
+  "private": true,
+  "scripts": {
+    "dev:all": "concurrently --names backend,frontend --prefix-colors blue,green \"npm --prefix backend run dev\" \"python -m http.server 8000 --directory frontend\"",
+    "start:backend": "npm --prefix backend start",
+    "start:frontend": "python -m http.server 8000 --directory frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
