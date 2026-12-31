@@ -67,11 +67,13 @@
 
                         <div class="mb-3">
                             <label for="message" class="form-label">Nachricht <span class="text-danger" aria-hidden="true">*</span></label>
-                            <textarea class="form-control" id="message" name="massage" rows="4" minlength="10" placeholder="Ihre Nachricht" required></textarea>
+                            <textarea class="form-control" id="message" name="message" rows="4" minlength="10" placeholder="Ihre Nachricht" required></textarea>
                             <div class="invalid-feedback">
                                 Bitte geben Sie eine Nachricht ein (mindestens 10 Zeichen).
                             </div>
                         </div>
+
+                        <div id="kontakt-error-box" class="alert alert-danger d-none" role="alert"></div>
 
                         <div id="kontakt-success-box" class="alert alert-success d-none" role="alert">
                             Vielen Dank! Ihre Nachricht wurde gesendet.
@@ -103,6 +105,8 @@
             const emailInput = document.getElementById("email");
             const messageInput = document.getElementById("message");
             const successBox = document.getElementById("kontakt-success-box");
+            const errorBox = document.getElementById("kontakt-error-box");
+            const submitButton = form.querySelector('button[type="submit"]');
             const felder = [nameInput, emailInput, messageInput];
 
             //minlength des Browsers zählt Leerzeichen mit: hier zusätzlich ohne führende/folgende Leerzeichen prüfen
@@ -131,11 +135,14 @@
                 input.addEventListener("input", () => {
                     markiere(input);
                     successBox.classList.add("d-none");
+                    errorBox.classList.add("d-none");
                 });
             });
 
-            form.addEventListener("submit", (e) => {
+            form.addEventListener("submit", async (e) => {
                 e.preventDefault();
+                successBox.classList.add("d-none");
+                errorBox.classList.add("d-none");
                 felder.forEach(markiere);
 
                 if (!form.checkValidity()) {
@@ -148,12 +155,26 @@
                     email: emailInput.value.trim(),
                     message: messageInput.value.trim()
                 };
-                
-                console.log("Nachricht:", daten); // hier später fetch(...) einsetzen
 
-                form.reset();
-                felder.forEach((input) => input.classList.remove("is-valid", "is-invalid"));
-                successBox.classList.remove("d-none");
+                //Kontakt braucht keinen Login: kein Token senden
+                submitButton.disabled = true;
+                try {
+                    await apiFetch("/messages", {
+                        method: "POST",
+                        body: JSON.stringify(daten),
+                        auth: false
+                    });
+
+                    form.reset();
+                    felder.forEach((input) => input.classList.remove("is-valid", "is-invalid"));
+                    successBox.classList.remove("d-none");
+                } catch (err) {
+                    const details = Array.isArray(err.details) ? err.details : [];
+                    errorBox.textContent = [err.message || "Nachricht konnte nicht gesendet werden.", ...details].join(" ");
+                    errorBox.classList.remove("d-none");
+                } finally {
+                    submitButton.disabled = false;
+                }
             });
         </script>
     </body>
