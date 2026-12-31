@@ -59,7 +59,7 @@
                     <!-- Bedienleiste: wirkt auf Karte und Kacheln -->
                     <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
                         <div>
-                            <label for="citySelect" class="form-label small mb-1">Stadt</label>
+                            <label for="citySelect" class="form-label small text-muted fw-semibold mb-1">Stadt</label>
                             <select id="citySelect" class="form-select" disabled>
                                 <option value="">Städte werden geladen …</option>
                             </select>
@@ -73,13 +73,37 @@
                             <input class="form-check-input" type="checkbox" role="switch" id="favoritesOnlySwitch">
                             <label class="form-check-label" for="favoritesOnlySwitch">Nur Favoriten</label>
                         </div>
+                        <!-- nur eingeloggt sichtbar (js/map.js blendet ihn ein) -->
+                        <div id="mineOnlyWrapper" class="form-check form-switch mb-2 d-none">
+                            <input class="form-check-input" type="checkbox" role="switch" id="mineOnlySwitch">
+                            <label class="form-check-label" for="mineOnlySwitch">Nur meine Säulen</label>
+                        </div>
                         <button id="nearbyButton" type="button" class="btn btn-outline-primary d-inline-flex align-items-center gap-2" aria-pressed="false">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
                                 <path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10m0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6"/>
                             </svg>
                             <span id="nearbyButtonText">Ladesäulen in meiner Nähe</span>
                         </button>
+                        <!-- nur eingeloggt sichtbar (js/map.js blendet ihn ein) -->
+                        <button id="addStationButton" type="button" class="btn btn-success d-none" aria-pressed="false">+ Ladesäule hinzufügen</button>
                         <p id="nearbyMessage" class="small w-100 mb-0 d-none" role="status"></p>
+                    </div>
+
+                    <!-- Quellwahl: eigene Zeile unter der Stadtwahl, Label außerhalb der Box wie bei "Stadt" -->
+                    <div class="d-inline-block mb-3" role="group" aria-labelledby="sourceLabel">
+                        <div id="sourceLabel" class="small text-muted fw-semibold mb-1">Datenquelle</div>
+                        <div class="border rounded px-2 py-1">
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="bnetzaSwitch" checked>
+                                    <label class="form-check-label" for="bnetzaSwitch">BNetzA anzeigen</label>
+                                </div>
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="communitySwitch" checked>
+                                    <label class="form-check-label" for="communitySwitch">Community anzeigen</label>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div id="mapCard" class="row g-3">
@@ -189,6 +213,105 @@
                 <a href="datenschutz.html" id="openDatenschutz" class="text-dark text-decoration-none mx-2">Datenschutz</a>
             </div>
         </footer>
+
+        <!-- Toasts (Hinweise und Erfolgsmeldungen, js/stationForm.js) -->
+        <div id="toastContainer" class="toast-container position-fixed top-0 start-50 translate-middle-x p-3"></div>
+
+        <!-- Modal: Ladesäule hinzufügen / bearbeiten (js/stationForm.js) -->
+        <div class="modal fade" id="stationModal" tabindex="-1" aria-labelledby="stationModalTitle" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                <div class="modal-content">
+                    <form id="stationForm" class="needs-validation" novalidate>
+                        <div class="modal-header">
+                            <h2 class="modal-title h5" id="stationModalTitle">Ladesäule hinzufügen</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div id="stationAlert" class="alert d-none" role="alert"></div>
+                            <p class="small text-muted mb-3"><span class="text-danger" aria-hidden="true">*</span> Pflichtfeld</p>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-6">
+                                    <label for="stationLat" class="form-label">Breitengrad</label>
+                                    <input type="text" class="form-control" id="stationLat" readonly>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label for="stationLon" class="form-label">Längengrad</label>
+                                    <input type="text" class="form-control" id="stationLon" readonly>
+                                </div>
+                                <div class="col-12">
+                                    <div id="stationCity" class="small text-muted"></div>
+                                    <button type="button" id="stationPickLocation" class="btn btn-outline-secondary btn-sm mt-2 d-none">Standort neu auf Karte wählen</button>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="stationOperator" class="form-label">Betreiber <span class="text-danger" aria-hidden="true">*</span></label>
+                                <input type="text" class="form-control" id="stationOperator" name="operator" required minlength="2" maxlength="100" autocomplete="off">
+                                <div class="invalid-feedback">Bitte geben Sie den Betreiber an (2 bis 100 Zeichen).</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="stationPoints" class="form-label">Ladepunkte <span class="text-danger" aria-hidden="true">*</span></label>
+                                <input type="number" class="form-control" id="stationPoints" name="points" required min="1" max="50" step="1">
+                                <div class="invalid-feedback">Bitte geben Sie eine ganze Zahl von 1 bis 50 an.</div>
+                            </div>
+
+                            <div class="mb-2">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="form-label mb-0">Stecker <span class="text-danger" aria-hidden="true">*</span></span>
+                                    <button type="button" id="addConnectorButton" class="btn btn-outline-primary btn-sm">+ Stecker</button>
+                                </div>
+                                <div id="connectorList" class="d-grid gap-2"></div>
+                            </div>
+
+                            <div id="stationChargingType" class="small fw-semibold text-secondary mb-3">Ladetyp: Normalladen</div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-4">
+                                    <label for="stationPostCode" class="form-label">PLZ</label>
+                                    <input type="text" class="form-control" id="stationPostCode" name="post_code" pattern="\d{5}" inputmode="numeric" maxlength="5" autocomplete="postal-code">
+                                    <div class="invalid-feedback">Wenn angegeben, bitte 5 Ziffern.</div>
+                                </div>
+                                <div class="col-sm-8">
+                                    <label for="stationPlace" class="form-label">Ort</label>
+                                    <input type="text" class="form-control" id="stationPlace" name="place" maxlength="100" autocomplete="address-level2">
+                                </div>
+                            </div>
+
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" role="switch" id="stationPrivate" name="is_private">
+                                <label class="form-check-label" for="stationPrivate">Privat (nur für mich sichtbar)</label>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                            <button type="submit" class="btn btn-primary" id="stationSubmit">Hinzufügen</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal: Löschen bestätigen (js/stationForm.js) -->
+        <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalTitle" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="deleteModalTitle">Ladesäule löschen</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p id="deleteStationText"></p>
+                        <div id="deleteAlert" class="alert alert-danger d-none" role="alert"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                        <button type="button" class="btn btn-danger" id="deleteConfirmButton">Löschen</button>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <!-- Bootstrap 5 JS Bundle (inkl. Popper für das Menü) -->
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
