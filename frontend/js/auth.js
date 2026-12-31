@@ -54,7 +54,6 @@ const Auth = {
         sessionStorage.removeItem(this.TOKEN_KEY);
         sessionStorage.removeItem(this.USER_KEY);
         sessionStorage.removeItem('citiesData');
-        sessionStorage.removeItem('favoritesMap');
     },
 
     logout() {
