@@ -25,17 +25,16 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
 
     const cityStationLoads = new Map();
 
-    function loadFavoritesFromSession() {
-      const saved = sessionStorage.getItem('favoritesMap');
-      return saved ? new Map(JSON.parse(saved)) : new Map();
+    //Favoriten liegen in der DB (GET /favorites); Map: station_id -> vollständige Säule + source + city_slug
+    const favoritesMap = new Map();
+
+    function sourceOf(station) {
+      return station?.source === 'community' ? 'community' : 'bnetza';
     }
 
-    function saveFavoritesToSession() {
-      const mapAsArray = Array.from(favoritesMap.entries());
-      sessionStorage.setItem('favoritesMap', JSON.stringify(mapAsArray));
+    function showFavoriteError(err, fallback) {
+      showToast(err?.message || fallback, 'danger');
     }
-
-    const favoritesMap = loadFavoritesFromSession();
     const stationMarkersMap = new Map();
     const stationDataById = new Map();
 
@@ -46,7 +45,6 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
     let cityCommunitySync = 0;
 
     function favoritesChanged() {
-      saveFavoritesToSession();
       renderFavoritesList();
       refreshFavoriteHearts();
 
@@ -56,22 +54,104 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
       }
     }
 
-    function removeFavorite(stationId) {
+    //Favoriten nach dem Login aus der DB laden und Säulendaten dazu auflösen
+    async function loadFavoritesFromDb() {
+      let list;
+      try {
+        list = await apiFetch('/favorites');
+      } catch (err) {
+        console.error('Fehler beim Laden der Favoriten:', err);
+        return;
+      }
+      if (!Array.isArray(list)) return;
+
+      const entries = [];
+      const bnetzaByCity = new Map();
+
+      for (const fav of list) {
+        if (fav.source === 'community') {
+          //Community: vollständige Säule über die eigene API holen
+          try {
+            const station = await apiFetch(`/stations/${encodeURIComponent(fav.station_id)}`);
+            entries.push([fav.station_id, { ...station, city_slug: station.city_slug ?? fav.city_slug, source: 'community' }]);
+            addStationMarker(station, 'community', station.city_slug ?? null);
+          } catch (err) {
+            console.warn('Favorit nicht mehr verfügbar:', fav.station_id, err?.status);
+          }
+        } else {
+          //BNetzA: Säule in der Stadt des Favoriten suchen (die Säulenliste lädt auch die Marker)
+          if (!fav.city_slug) continue;
+          if (!bnetzaByCity.has(fav.city_slug)) bnetzaByCity.set(fav.city_slug, []);
+          bnetzaByCity.get(fav.city_slug).push(fav);
+        }
+      }
+
+      for (const [city_slug, favs] of bnetzaByCity) {
+        try {
+          const stations = await loadCityStations(city_slug);
+          for (const fav of favs) {
+            const station = stations.find((s) => s.station_id === fav.station_id);
+            if (station) {
+              entries.push([fav.station_id, { ...station, city_slug, source: 'bnetza' }]);
+            }
+          }
+        } catch (err) {
+          console.error(`Fehler beim Laden der Favoriten-Säulen für ${city_slug}:`, err);
+        }
+      }
+
+      if (entries.length === 0) return;
+      entries.forEach(([stationId, data]) => {
+        favoritesMap.set(stationId, data);
+        stationMarkersMap.get(stationId)?.setIcon(favoriteIcon);
+      });
+      favoritesChanged();
+      applyMarkerFilter();
+      refreshCards();
+    }
+
+    async function removeFavorite(stationId) {
+      const entry = favoritesMap.get(stationId);
+      if (!entry) return;
+
+      //sofort ändern; bei Fehler zurücknehmen
       favoritesMap.delete(stationId);
       stationMarkersMap.get(stationId)?.setIcon(defaultIcon);
       favoritesChanged();
+
+      try {
+        await apiFetch(`/favorites/${sourceOf(entry)}/${encodeURIComponent(stationId)}`, { method: 'DELETE' });
+      } catch (err) {
+        favoritesMap.set(stationId, entry);
+        stationMarkersMap.get(stationId)?.setIcon(favoriteIcon);
+        favoritesChanged();
+        showFavoriteError(err, 'Favorit konnte nicht entfernt werden.');
+      }
     }
 
-    function toggleFavorite(station, city_slug) {
+    async function toggleFavorite(station, city_slug, source = sourceOf(station)) {
       const stationId = station.station_id;
-      if (favoritesMap.has(stationId)) {
-        removeFavorite(stationId);
-        return;
-      }
+      if (favoritesMap.has(stationId)) return removeFavorite(stationId);
+
       const { distanceKm, ...stationData } = station; //Entfernung wird nicht gespeichert
-      favoritesMap.set(stationId, { ...stationData, city_slug });
+      const entry = { ...stationData, source, city_slug: city_slug ?? station.city_slug ?? null };
+
+      //sofort ändern; bei Fehler zurücknehmen
+      favoritesMap.set(stationId, entry);
       stationMarkersMap.get(stationId)?.setIcon(favoriteIcon);
       favoritesChanged();
+
+      try {
+        await apiFetch('/favorites', {
+          method: 'POST',
+          body: JSON.stringify({ source, station_id: stationId, city_slug: entry.city_slug }),
+        });
+      } catch (err) {
+        favoritesMap.delete(stationId);
+        stationMarkersMap.get(stationId)?.setIcon(defaultIcon);
+        favoritesChanged();
+        showFavoriteError(err, 'Favorit konnte nicht gespeichert werden.');
+      }
     }
 
   //Filter für Karte und Kacheln
@@ -170,7 +250,8 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
         console.error('Fehler beim Laden der Städte-Marker:', error);
       }
 
-      if(Auth.isLoggedIn()){
+      if (Auth.isLoggedIn()) {
+        loadFavoritesFromDb();
         renderSidebar();
       }
     }
@@ -739,7 +820,7 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
       onSaved: (station) => {
         if (favoritesMap.has(station.station_id)) {
           const old = favoritesMap.get(station.station_id);
-          favoritesMap.set(station.station_id, { ...station, city_slug: station.city_slug ?? old.city_slug });
+          favoritesMap.set(station.station_id, { ...station, source: 'community', city_slug: station.city_slug ?? old.city_slug });
           favoritesChanged();
         }
         reloadCommunityAfterChange();
@@ -877,7 +958,7 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
       };
       updateFavButton();
       favButton.addEventListener('click', () => {
-        toggleFavorite(station, city_slug);
+        toggleFavorite(station, city_slug, 'community');
         updateFavButton();
       });
       container.querySelector('[data-edit]').addEventListener('click', () => {
@@ -914,7 +995,7 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
       } else {
         stationMarker.on('click', () => {
           if (Auth.isLoggedIn()) {
-            toggleFavorite(station, city_slug); //war Favorit -> entfernen, sonst hinzufügen
+            toggleFavorite(station, city_slug, source); //war Favorit -> entfernen, sonst hinzufügen
           } else {
             stationMarker.bindPopup('Melde Dich an, um Favoriten zu speichern: <a href="login.html">Zum Login</a>');
           }
@@ -963,10 +1044,22 @@ import {initStationForm, openCreateStation, openDeleteStation, openEditStation, 
       document.getElementById("favoritesFab").classList.remove("d-none");
 
       //renderSidebar läuft nur einmal pro Seitenaufruf -> Listener wird nur einmal registriert
-      document.getElementById("btn-delete").addEventListener('click', () => {
+      document.getElementById("btn-delete").addEventListener('click', async () => {
+        const backup = new Map(favoritesMap);
         favoritesMap.clear();
         stationMarkersMap.forEach((marker) => marker.setIcon(defaultIcon));
         favoritesChanged();
+
+        try {
+          await apiFetch('/favorites', { method: 'DELETE' });
+        } catch (err) {
+          backup.forEach((entry, stationId) => {
+            favoritesMap.set(stationId, entry);
+            stationMarkersMap.get(stationId)?.setIcon(favoriteIcon);
+          });
+          favoritesChanged();
+          showFavoriteError(err, 'Favoriten konnten nicht gelöscht werden.');
+        }
       });
 
       //Schalter "Nur Favoriten in …"
