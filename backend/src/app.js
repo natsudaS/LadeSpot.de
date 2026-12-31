@@ -9,6 +9,7 @@ const authRouter = require('./routes/auth');
 
 const app = express();
 
+app.use('/api/auth', authRouter);
 app.use(cors({ origin: config.corsOrigin }));
 app.use(express.json({ limit: '100kb' }));
 

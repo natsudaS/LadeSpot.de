@@ -23,3 +23,14 @@ const config = {
 };
 
 module.exports = config;
+
+require('dotenv').config();
+
+module.exports = {
+  PORT: Number(process.env.PORT) || 3000,
+  DB_PATH: process.env.DB_PATH || './data/ladespot.db',
+  JWT_SECRET: process.env.JWT_SECRET,
+  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '2h',
+  BCRYPT_ROUNDS: Number(process.env.BCRYPT_ROUNDS || 10),
+  CORS_ORIGIN: process.env.CORS_ORIGIN || 'http://localhost:8000'
+};

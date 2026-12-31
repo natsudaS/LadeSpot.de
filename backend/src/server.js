@@ -7,7 +7,8 @@ try {
 }
 
 const app = require('./app');
+const { PORT } = require('./config');
 
-app.listen(config.port, () => {
-  console.log(`LadeSpot-API läuft auf http://localhost:${config.port}`);
+app.listen(PORT, () => {
+  console.log(`LadeSpot-API läuft auf http://localhost:${PORT}`);
 });

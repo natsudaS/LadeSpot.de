@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
-const store = require('../store/memoryStore');
+const store = require('../data/repositories/users');
 const { validateRegister, validateLogin } = require('../validation/auth');
 const { sendValidationError } = require('../validation/helpers');
 const { requireAuth } = require('../middleware/auth');
@@ -11,7 +11,7 @@ const router = express.Router();
 
 // user_id und password_hash werden nie ausgeliefert
 function toPublicUser(user) {
-  return { id: user.id, email: user.email, home_city: user.home_city ?? null };
+  return { id: user.id, email: user.email, city_slug: user.city_slug ?? null };
 }
 
 // POST /api/auth/register – neuen User anlegen
@@ -27,7 +27,7 @@ router.post('/register', async (req, res) => {
   const user = store.createUser({
     email: value.email,
     password_hash: passwordHash,
-    home_city: value.home_city,
+    city_slug: value.city_slug,
   });
   res.status(201).json({ user: toPublicUser(user) });
 });
