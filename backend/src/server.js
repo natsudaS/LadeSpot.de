@@ -6,6 +6,9 @@ try {
   process.exit(1);
 }
 
+const { initDb } = require('./data/db');
+initDb();
+
 const app = require('./app');
 const { PORT } = require('./config');
 

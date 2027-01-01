@@ -1,73 +1,71 @@
-const { isValidCitySlug } = require('./station');
+function isPlainObject(val) {
+  return val !== null && typeof val === 'object' && !Array.isArray(val);
+}
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// E-Mail: Pflicht, gültiges Format, max. 254 Zeichen, getrimmt und kleingeschrieben
-function normalizeEmail(raw) {
-  if (typeof raw !== 'string') return null;
-  const email = raw.trim().toLowerCase();
-  if (email.length === 0 || email.length > 254 || !EMAIL_RE.test(email)) return null;
-  return email;
+function isValidEmail(email) {
+  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
 function validateRegister(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return { errors: ['Der Request-Body muss ein JSON-Objekt sein.'], value: null };
-  }
-
   const errors = [];
   const value = {};
 
-  const email = normalizeEmail(body.email);
+  if (!isPlainObject(body)) {
+    return { errors: ['Der Request-Body muss ein JSON-Objekt sein.'], value };
+  }
+
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!email) {
-    errors.push('Feld email: Pflicht, gültiges E-Mail-Format, höchstens 254 Zeichen.');
-  } else {
-    value.email = email;
+    errors.push('E-Mail ist erforderlich.');
+  } else if (email.length > 254 || !isValidEmail(email)) {
+    errors.push('E-Mail ist ungültig.');
   }
+  value.email = email;
 
-  if (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 72) {
-    errors.push('Feld password: Pflicht, 8–72 Zeichen.');
-  } else {
-    value.password = body.password;
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!password) {
+    errors.push('Passwort ist erforderlich.');
+  } else if (password.length < 8) {
+    errors.push('Passwort muss mindestens 8 Zeichen lang sein.');
+  } else if (password.length > 72) {
+    errors.push('Passwort darf höchstens 72 Zeichen lang sein.');
   }
+  value.password = password;
 
-  // home_city: optional, gültiger Stadt-Slug oder null (leer = keine Heimatstadt)
-  if (body.home_city === undefined || body.home_city === null || body.home_city === '') {
-    value.home_city = null;
-  } else if (!isValidCitySlug(body.home_city)) {
-    errors.push('Feld home_city: optional, gültiger Stadt-Slug oder null.');
-  } else {
-    value.home_city = body.home_city;
+  const citySlug = typeof body.city_slug === 'string' ? body.city_slug.trim() : '';
+  if (!citySlug) {
+    errors.push('city_slug ist erforderlich.');
+  } else if (citySlug.length > 100) {
+    errors.push('city_slug ist zu lang.');
   }
+  value.city_slug = citySlug;
 
-  if (errors.length > 0) return { errors, value: null };
-  return { errors: [], value };
+  return { errors, value };
 }
 
-// Login: gleiche Regeln für die E-Mail; Passwort nur auf Vorhandensein prüfen
 function validateLogin(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return { errors: ['Der Request-Body muss ein JSON-Objekt sein.'], value: null };
-  }
-
   const errors = [];
   const value = {};
 
-  const email = normalizeEmail(body.email);
+  if (!isPlainObject(body)) {
+    return { errors: ['Der Request-Body muss ein JSON-Objekt sein.'], value };
+  }
+
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!email) {
-    errors.push('Feld email: Pflicht, gültiges E-Mail-Format, höchstens 254 Zeichen.');
-  } else {
-    value.email = email;
+    errors.push('E-Mail ist erforderlich.');
+  } else if (!isValidEmail(email)) {
+    errors.push('E-Mail ist ungültig.');
   }
+  value.email = email;
 
-  if (typeof body.password !== 'string' || body.password.length < 1 || body.password.length > 72) {
-    errors.push('Feld password: Pflicht, 1–72 Zeichen.');
-  } else {
-    value.password = body.password;
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!password) {
+    errors.push('Passwort ist erforderlich.');
   }
+  value.password = password;
 
-  if (errors.length > 0) return { errors, value: null };
-  return { errors: [], value };
+  return { errors, value };
 }
 
-module.exports = { normalizeEmail, validateRegister, validateLogin };
+module.exports = { validateRegister, validateLogin };
