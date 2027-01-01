@@ -1,5 +1,6 @@
 const express = require('express');
-const store = require('../store/memoryStore');
+const store = require('../data/repositories/favorites');
+const stationStore = require('../data/repositories/stations');
 const { validateFavorite, isValidSource } = require('../validation/favorite');
 const { sendValidationError } = require('../validation/helpers');
 const { requireAuth } = require('../middleware/auth');
@@ -37,9 +38,8 @@ router.post('/', (req, res) => {
 
   if (value.source === 'community') {
     const id = parseCommunityStationId(value.station_id);
-    const station = id ? store.getStationById(id) : null;
-    const visible = station && (!station.is_private || station.user_id === req.user.id);
-    if (!visible) {
+    const station = id ? stationStore.findStationById(id, req.user.id) : undefined;
+    if (!station) {
       return res.status(404).json({ error: 'Ladesäule nicht gefunden.' });
     }
     // station_id und city_slug kommen serverseitig aus der gespeicherten Säule.

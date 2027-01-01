@@ -4,6 +4,7 @@ function rowToStation(row, connectors) {
   if (!row) return undefined;
   return {
     id: row.id,
+    user_id: row.user_id,
     station_id: `c-${row.id}`,
     source: 'community',
     operator: row.operator,

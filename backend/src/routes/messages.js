@@ -1,5 +1,5 @@
 const express = require('express');
-const store = require('../store/memoryStore');
+const store = require('../data/repositories/messages');
 const { validateMessage } = require('../validation/message');
 const { sendValidationError } = require('../validation/helpers');
 

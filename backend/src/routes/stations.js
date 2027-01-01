@@ -1,10 +1,9 @@
 const express = require('express');
-const store = require('../store/memoryStore');
+const store = require('../data/repositories/stations');
 const {
   validateStation,
   isValidCitySlug,
   isValidChargingType,
-  nearestCitySlug,
 } = require('../validation/station');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const { sendValidationError } = require('../validation/helpers');
@@ -23,10 +22,6 @@ function parseId(raw) {
 function toPublic(station, viewerId) {
   const { user_id, ...rest } = station;
   return { ...rest, is_own: viewerId != null && user_id === viewerId };
-}
-
-function isVisible(station, viewerId) {
-  return !station.is_private || (viewerId != null && station.user_id === viewerId);
 }
 
 // GET /api/stations – alle sichtbaren Säulen mit Filtern
@@ -65,18 +60,12 @@ router.get('/', optionalAuth, (req, res) => {
     return res.status(401).json({ error: 'Für mine=true ist eine Anmeldung erforderlich.' });
   }
 
-  let stations = store.listStations().filter((station) => isVisible(station, viewerId));
-  if (mine === 'true') {
-    stations = stations.filter((station) => station.user_id === viewerId);
-  }
-  if (city === 'none') {
-    stations = stations.filter((station) => station.city_slug === null);
-  } else if (city !== undefined) {
-    stations = stations.filter((station) => station.city_slug === city);
-  }
-  if (chargingType !== undefined) {
-    stations = stations.filter((station) => station.charging_type === chargingType);
-  }
+  const stations = store.findStations({
+    viewerId,
+    city,
+    chargingType,
+    mine: mine === 'true',
+  });
 
   res.json(stations.map((station) => toPublic(station, viewerId)));
 });
@@ -85,9 +74,9 @@ router.get('/', optionalAuth, (req, res) => {
 router.get('/:id', optionalAuth, (req, res) => {
   const viewerId = req.user ? req.user.id : null;
   const id = parseId(req.params.id);
-  const station = id ? store.getStationById(id) : null;
+  const station = id ? store.findStationById(id, viewerId) : undefined;
 
-  if (!station || !isVisible(station, viewerId)) {
+  if (!station) {
     return res.status(404).json({ error: 'Ladesäule nicht gefunden.' });
   }
   res.json(toPublic(station, viewerId));
@@ -98,16 +87,16 @@ router.post('/', requireAuth, (req, res) => {
   const { errors, value } = validateStation(req.body);
   if (errors.length > 0) return sendValidationError(res, errors);
 
-  const station = store.createStation({ ...value, user_id: req.user.id });
+  const station = store.createStation(req.user.id, value);
   res.status(201).location(`/api/stations/${station.station_id}`).json(toPublic(station, req.user.id));
 });
 
 // PUT /api/stations/:id – Säule komplett ersetzen (nur Ersteller)
 router.put('/:id', requireAuth, (req, res) => {
   const id = parseId(req.params.id);
-  const existing = id ? store.getStationById(id) : null;
+  const existing = id ? store.findStationById(id, req.user.id) : undefined;
 
-  if (!existing || !isVisible(existing, req.user.id)) {
+  if (!existing) {
     return res.status(404).json({ error: 'Ladesäule nicht gefunden.' });
   }
   if (existing.user_id !== req.user.id) {
@@ -117,16 +106,16 @@ router.put('/:id', requireAuth, (req, res) => {
   const { errors, value } = validateStation(req.body);
   if (errors.length > 0) return sendValidationError(res, errors);
 
-  const station = store.replaceStation(id, { ...value, user_id: existing.user_id });
+  const station = store.updateStation(id, value);
   res.json(toPublic(station, req.user.id));
 });
 
 // DELETE /api/stations/:id – Säule löschen (nur Ersteller)
 router.delete('/:id', requireAuth, (req, res) => {
   const id = parseId(req.params.id);
-  const existing = id ? store.getStationById(id) : null;
+  const existing = id ? store.findStationById(id, req.user.id) : undefined;
 
-  if (!existing || !isVisible(existing, req.user.id)) {
+  if (!existing) {
     return res.status(404).json({ error: 'Ladesäule nicht gefunden.' });
   }
   if (existing.user_id !== req.user.id) {

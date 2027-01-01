@@ -6,6 +6,12 @@ function isValidEmail(email) {
   return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+function normalizeEmail(email) {
+  if (typeof email !== 'string') return '';
+  const value = email.trim().toLowerCase();
+  return isValidEmail(value) && value.length <= 254 ? value : '';
+}
+
 function validateRegister(body) {
   const errors = [];
   const value = {};
@@ -68,4 +74,4 @@ function validateLogin(body) {
   return { errors, value };
 }
 
-module.exports = { validateRegister, validateLogin };
+module.exports = { validateRegister, validateLogin, normalizeEmail };

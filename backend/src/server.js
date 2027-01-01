@@ -7,7 +7,7 @@ try {
 }
 
 const { initDb } = require('./data/db');
-initDb();
+initDb(config.dbPath);
 
 const app = require('./app');
 const { PORT } = require('./config');
