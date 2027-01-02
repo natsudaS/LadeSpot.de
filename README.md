@@ -56,3 +56,19 @@ Vor dem Start muss in `backend/.env` ein eigener Wert für `JWT_SECRET` eingetra
 Ohne `JWT_SECRET` startet der Server nicht.
 Die API läuft dann unter `http://localhost:3000`.
 Health-Check: `http://localhost:3000/api/health`.
+
+## Datenbank (SQLite) im Backend einrichten
+
+Das Backend verwendet SQLite über `better-sqlite3`. Es muss kein separater Datenbankserver installiert oder gestartet werden – die Datenbank wird als lokale Datei angelegt.
+
+### Schritte
+1. In den Backend-Ordner wechseln und Abhängigkeiten installieren:
+   ```bash
+   cd backend
+   npm install
+
+   cp .env.example .env
+   npm run dev
+
+   Testdaten
+   npm run seed

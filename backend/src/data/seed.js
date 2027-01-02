@@ -43,7 +43,26 @@ const demoStations = [
     post_code: '13599', place: 'Berlin', city_slug: 'berlin',
     lat: 52.5406, lon: 13.2183, is_private: true,
     connectors: [{ type: 'AC Typ 2 Steckdose', power_kw: 11 }]
+  },
+  {
+    // Außerhalb der 84 Städte → city_slug = null
+    operator: 'Landladesäule Neuruppin', points: 1,
+    post_code: '16816', place: 'Neuruppin', city_slug: null,
+    lat: 52.9230, lon: 12.8000, is_private: false,
+    connectors: [{ type: 'AC Typ 2 Steckdose', power_kw: 11 }]
   }
+
+  {
+    // Außerhalb der 84 deutschen Städte (Ausland) → city_slug = null
+    operator: 'Laadpaal Amsterdam Centraal', points: 2,
+    post_code: null, place: 'Amsterdam', city_slug: null,
+    lat: 52.3791, lon: 4.9003, is_private: false,
+    connectors: [
+      { type: 'AC Typ 2 Steckdose', power_kw: 11 },
+      { type: 'CCS', power_kw: 50 }
+    ]
+  }
+
 ];
 
 const ids = [];
